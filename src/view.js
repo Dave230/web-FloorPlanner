@@ -1,0 +1,206 @@
+import { bounds } from './geometry.js';
+
+const svgNS = 'http://www.w3.org/2000/svg';
+const wood = ['#d3aa7c', '#dabb95', '#cda278', '#e3c39c', '#d4b28b', '#d1a878', '#dfb88a', '#cda983', '#e3c5a5'];
+const ceramic = ['#d3cdc4', '#d9d4cd', '#cdc6bb', '#d2ccc3', '#d7d1c9', '#cbc3b8', '#d1cac0', '#dbd6cf', '#ccc5ba'];
+const integers = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 });
+const decimal = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 1 });
+export const rounded = number => integers.format(number);
+export const measured = number => decimal.format(number);
+
+function node(tag, attributes = {}) {
+  const element = document.createElementNS(svgNS, tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  return element;
+}
+
+function pathFor(rings) {
+  return rings.map(ring => 'M' + ring.map(([x, y]) => x.toFixed(3) + ',' + y.toFixed(3)).join('L') + 'Z').join('');
+}
+
+export function createPlanView(svg) {
+  const layer = name => svg.querySelector('#' + name + 'Layer');
+  const grid = svg.querySelector('#gridSurface');
+  const scale = document.querySelector('#scale');
+  let box, zoom = 1, translate = [0, 0], unit = 1;
+  let project, pieces = [], active = null, selectedSlope;
+
+  function drawSlopeSelection() {
+    const overlay = layer('slopeEdit');
+    if (!selectedSlope) { overlay.replaceChildren(); return; }
+    overlay.replaceChildren(
+      node('path', { d: pathFor([selectedSlope]), class: 'slope-selection', 'clip-path': 'url(#roomClip)' }),
+      ...selectedSlope.map(([x, y], i) => node('circle', {
+        cx: x, cy: y, r: 7 * unit, class: 'slope-handle', 'data-slope-vertex': i
+      }))
+    );
+  }
+
+  function drawDimensions(room = project?.room, activeVertex = null, activeWall) {
+    if (!project || !box) return;
+    const dimensions = document.createDocumentFragment();
+    const orientation = room.reduce((sum, p, i) => {
+      const q = room[(i + 1) % room.length];
+      return sum + p[0] * q[1] - p[1] * q[0];
+    }, 0) > 0 ? 1 : -1;
+    for (let i = 0; i < room.length; i++) {
+      const [x, y] = room[i];
+      const [x2, y2] = room[(i + 1) % room.length];
+      const length = Math.hypot(x2 - x, y2 - y);
+      const active = i === activeWall || i === activeVertex || (i + 1) % room.length === activeVertex;
+      if (!length || (!active && length < unit * 52)) continue;
+      const ox = (y2 - y) * orientation / length * unit;
+      const oy = (x - x2) * orientation / length * unit;
+      const ax = x + ox * 17, ay = y + oy * 17, bx = x2 + ox * 17, by = y2 + oy * 17;
+      const lines = 'M' + [x + ox * 5, y + oy * 5] + 'L' + [ax + ox * 4, ay + oy * 4]
+        + 'M' + [x2 + ox * 5, y2 + oy * 5] + 'L' + [bx + ox * 4, by + oy * 4]
+        + 'M' + [ax, ay] + 'L' + [bx, by];
+      dimensions.append(node('path', { d: lines, class: active ? 'dimension-line dimension-active' : 'dimension-line' }));
+      const cx = (ax + bx) / 2 + ox * 10, cy = (ay + by) / 2 + oy * 10;
+      let angle = Math.atan2(y2 - y, x2 - x) * 180 / Math.PI;
+      if (angle > 90) angle -= 180;
+      if (angle < -90) angle += 180;
+      const label = node('text', { x: cx, y: cy, 'font-size': 11 * unit, class: active ? 'dimension-active' : '', transform: 'rotate(' + angle + ' ' + cx + ' ' + cy + ')' });
+      label.textContent = measured(length) + ' mm';
+      dimensions.append(label);
+    }
+    layer('dimension').replaceChildren(dimensions);
+  }
+
+  function updateView() {
+    if (!box || !svg.clientWidth || !svg.clientHeight) return;
+    const spanX = Math.max(box.right - box.left, 400), spanY = Math.max(box.bottom - box.top, 400);
+    const availableX = Math.max(100, svg.clientWidth - Math.min(150, svg.clientWidth * 0.26));
+    const availableY = Math.max(100, svg.clientHeight - Math.min(120, svg.clientHeight * 0.25));
+    const base = Math.max(spanX / availableX, spanY / availableY);
+    unit = base / zoom;
+    const w = svg.clientWidth * unit, h = svg.clientHeight * unit;
+    const x = (box.left + box.right - w) / 2 + translate[0];
+    const y = (box.top + box.bottom - h) / 2 + translate[1];
+    svg.setAttribute('viewBox', [x, y, w, h].join(' '));
+    for (const [key, value] of Object.entries({ x, y, width: w, height: h })) grid.setAttribute(key, value);
+    const bar = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].find(size => size >= 48 * unit) ?? 50000;
+    scale.style.setProperty('--scale-width', bar / unit + 'px');
+    scale.textContent = rounded(bar) + ' mm';
+    drawDimensions();
+    drawSlopeSelection();
+  }
+
+  new ResizeObserver(updateView).observe(svg);
+
+  return {
+    get unit() { return unit; },
+    drawPriorities(room, priorities) {
+      layer('priority').replaceChildren(...priorities.map(i => node('path', {
+        d: 'M' + room[i] + 'L' + room[(i + 1) % room.length], class: 'priority-edge'
+      })));
+    },
+    selectSlope(ring) {
+      selectedSlope = ring;
+      drawSlopeSelection();
+    },
+    fit(room) {
+      box = bounds(room);
+      zoom = 1;
+      translate = [0, 0];
+      updateView();
+    },
+    zoom(factor) {
+      zoom = Math.max(0.35, Math.min(12, zoom * factor));
+      updateView();
+    },
+    pan(dx, dy) {
+      translate = [translate[0] - dx * unit, translate[1] - dy * unit];
+      updateView();
+    },
+    point(event) {
+      return new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    },
+    drawRoom(nextProject) {
+      project = nextProject;
+      const room = pathFor([project.room]);
+      layer('room').replaceChildren(node('path', { d: room, class: 'subfloor' }));
+      const walls = [node('path', { d: room, class: 'wall-outline' })];
+      const clip = node('clipPath', { id: 'roomClip' });
+      clip.append(node('path', { d: room }));
+      const slopes = node('g', { 'clip-path': 'url(#roomClip)' });
+      project.slopes.forEach((ring, i) => slopes.append(node('path', { d: pathFor([ring]), class: 'slope-shape', 'data-slope': i })));
+      layer('slope').replaceChildren(clip, slopes);
+      const obstaclePaths = project.obstacles.map((ring, i) => node('path', { d: pathFor([ring]), class: 'obstacle-shape', 'data-obstacle': i }));
+      layer('wall').replaceChildren(...walls, ...obstaclePaths);
+      drawDimensions();
+    },
+    drawObstaclePreview(index, obstacle, measure, invalid = false) {
+      const obstaclePath = layer('wall').querySelector('[data-obstacle="' + index + '"]');
+      if (!obstaclePath) return;
+      obstaclePath.setAttribute('d', pathFor([obstacle]));
+      obstaclePath.classList.toggle('obstacle-invalid', invalid);
+      if (!measure?.from || measure.distance < unit * 7) {
+        layer('clearance').replaceChildren();
+        return;
+      }
+      const [x1, y1] = measure.from, [x2, y2] = measure.to;
+      const line = node('path', { d: 'M' + [x1, y1] + 'L' + [x2, y2], class: 'clearance-line' });
+      const label = node('text', {
+        x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 7 * unit,
+        'font-size': 12 * unit, 'stroke-width': 3 * unit, class: 'draft-measure'
+      });
+      label.textContent = measured(measure.distance) + ' mm';
+      layer('clearance').replaceChildren(line, label);
+    },
+    clearObstacleMeasure() {
+      layer('clearance').replaceChildren();
+    },
+    drawPanels(layout, tiles = false) {
+      pieces = layout.pieces;
+      active = null;
+      const mirror = layout.mirrorX == null ? '' : 'translate(' + 2 * layout.mirrorX + ' 0) scale(-1 1) ';
+      const group = node('g', { transform: mirror + 'rotate(' + layout.rotation + ')' });
+      pieces.forEach((piece, i) => {
+        group.append(node('path', {
+          d: pathFor(piece.polygon), 'fill-rule': 'evenodd',
+          class: 'board' + (tiles ? ' tile' : '') + (piece.reasons.length ? ' board-warning' : piece.cut ? ' board-cut' : ''),
+          fill: (tiles ? ceramic : wood)[piece.shade], 'data-piece': i
+        }));
+      });
+      layer('panel').replaceChildren(group);
+    },
+    drawEditing(mode, draft, cursor, editedShapes, activeVertex = null, activeWall) {
+      const marks = [];
+      drawDimensions(editedShapes?.[0], activeVertex, activeWall);
+      if (draft) {
+        const points = cursor ? [...draft.points, cursor] : draft.points;
+        if (points.length) marks.push(node('polyline', { points: points.map(point => point.join(',')).join(' '), class: 'draft-line' }));
+        for (const [x, y] of draft.points) marks.push(node('circle', { cx: x, cy: y, r: 4 * unit, class: 'draft-point' }));
+        const last = draft.points.at(-1);
+        if (last && cursor) {
+          const length = Math.hypot(cursor[0] - last[0], cursor[1] - last[1]);
+          if (length) {
+            const label = node('text', {
+              x: (cursor[0] + last[0]) / 2,
+              y: (cursor[1] + last[1]) / 2 - 12 * unit,
+              'font-size': 12 * unit, 'stroke-width': 3 * unit, class: 'draft-measure'
+            });
+            label.textContent = measured(length) + ' mm';
+            marks.push(label);
+          }
+        }
+      } else if (mode === 'edit') {
+        const shapes = editedShapes ?? [project.room, ...project.obstacles];
+        shapes.forEach((ring, shape) => {
+          marks.push(node('path', { d: pathFor([ring]), class: 'draft-line' }));
+          ring.forEach(([x, y], i) => marks.push(node('circle', {
+            cx: x, cy: y, r: 6 * unit, class: 'vertex', 'data-shape': shape, 'data-vertex': i
+          })));
+        });
+      }
+      layer('edit').replaceChildren(...marks);
+    },
+    inspect(target) {
+      active?.classList.remove('inspected');
+      active = target?.matches('[data-piece]') ? target : null;
+      active?.classList.add('inspected');
+      return active ? pieces[Number(active.dataset.piece)] : null;
+    }
+  };
+}
