@@ -1,4 +1,5 @@
 import { bounds } from './geometry.js';
+import { furniture, jointPolygon } from './planning.js';
 
 const svgNS = 'http://www.w3.org/2000/svg';
 const wood = ['#d3aa7c', '#dabb95', '#cda278', '#e3c39c', '#d4b28b', '#d1a878', '#dfb88a', '#cda983', '#e3c5a5'];
@@ -23,7 +24,56 @@ export function createPlanView(svg) {
   const grid = svg.querySelector('#gridSurface');
   const scale = document.querySelector('#scale');
   let box, zoom = 1, translate = [0, 0], unit = 1;
-  let project, pieces = [], active = null, selectedSlope;
+  let project, pieces = [], active = null, selectedSlope, planning;
+
+  function drawPlanning() {
+    if (!planning) return;
+    const [marks, start, pending, symmetry, guide] = planning;
+    const overlay = document.createDocumentFragment();
+    const text = ([x, y], label) => {
+      const element = node('text', { x, y, 'font-size': 12 * unit, 'stroke-width': 3 * unit, class: 'planning-label' });
+      element.textContent = label;
+      overlay.append(element);
+    };
+    for (const mark of marks) {
+      const [a, b] = mark.points;
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const midpoint = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 7 * unit];
+      if (mark.type === 'zone') {
+        overlay.append(node('path', { d: pathFor([mark.points]), class: 'planning-zone' }));
+        text([a[0] + 8 * unit, a[1] + 14 * unit], mark.label);
+      } else if (mark.type === 'joint' || furniture.includes(mark.type)) {
+        overlay.append(node('path', { d: pathFor([jointPolygon(mark)]), class: 'planning-' + (mark.type === 'joint' ? 'joint' : 'furniture') }));
+        text(midpoint, mark.label + (mark.type === 'joint' ? ' · ' + mark.width + ' mm' : ''));
+      } else {
+        overlay.append(node('path', { d: 'M' + a + 'L' + b, class: 'planning-line planning-' + mark.type }));
+        if (mark.type === 'door') {
+          const end = [a[0] - (b[1] - a[1]), a[1] + b[0] - a[0]];
+          overlay.append(node('path', { d: 'M' + a + 'L' + end + 'A' + length + ',' + length + ' 0 0 0 ' + b, class: 'planning-line planning-swing' }));
+        }
+        text(midpoint, mark.label + (mark.type === 'laser' ? '' : ' · ' + measured(length) + ' mm'));
+      }
+    }
+    if (pending) {
+      overlay.append(node('polyline', { points: pending.map(point => point.join(',')).join(' '), class: 'draft-line' }));
+      pending.forEach(([x, y]) => overlay.append(node('circle', { cx: x, cy: y, r: 4 * unit, class: 'draft-point' })));
+    }
+    if (guide) {
+      const { wall, point, footprint } = guide;
+      overlay.append(node('path', { d: 'M' + wall.start + 'L' + wall.end, class: 'planning-line planning-opening-wall' }));
+      if (footprint) overlay.append(node('path', { d: 'M' + footprint[0] + 'L' + footprint[1], class: 'planning-line planning-opening-ghost' }));
+      overlay.append(node('circle', { cx: point[0], cy: point[1], r: 5 * unit, class: 'draft-point' }));
+    }
+    if (start) {
+      overlay.append(node('circle', { cx: start[0], cy: start[1], r: 5 * unit, class: 'draft-point' }));
+      text([start[0] + 9 * unit, start[1] - 8 * unit], 'Start');
+    }
+    for (const i of symmetry) {
+      const a = project.room[i], b = project.room[(i + 1) % project.room.length];
+      if (a) overlay.append(node('path', { d: 'M' + a + 'L' + b, class: 'planning-line planning-symmetry' }));
+    }
+    layer('planning').replaceChildren(overlay);
+  }
 
   function drawSlopeSelection() {
     const overlay = layer('slopeEdit');
@@ -84,12 +134,17 @@ export function createPlanView(svg) {
     scale.textContent = rounded(bar) + ' mm';
     drawDimensions();
     drawSlopeSelection();
+    drawPlanning();
   }
 
   new ResizeObserver(updateView).observe(svg);
 
   return {
     get unit() { return unit; },
+    drawPlanning(marks, start, pending, symmetry, guide) {
+      planning = [marks, start, pending, symmetry, guide];
+      drawPlanning();
+    },
     drawPriorities(room, priorities) {
       layer('priority').replaceChildren(...priorities.map(i => node('path', {
         d: 'M' + room[i] + 'L' + room[(i + 1) % room.length], class: 'priority-edge'

@@ -85,6 +85,18 @@ h1 { font-size: clamp(2.15rem, 3.4vw, 3rem); line-height: 1.08; font-weight: 650
 .subfloor { fill: #10151d; }
 .wall-outline { fill: none; stroke: #f2e7db; stroke-width: 1.6; vector-effect: non-scaling-stroke; pointer-events: none; }
 .priority-edge { fill: none; stroke: #89c8ff; stroke-width: 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+#planningLayer { pointer-events: none; }
+#plan:is([data-mode="planning"], [data-mode="symmetry"]) { cursor: crosshair; }
+.planning-line { fill: none; stroke: #a4d5ff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.planning-laser, .planning-swing { stroke-dasharray: 6 4; }
+.planning-window, .planning-symmetry { stroke: #81ded2; stroke-width: 3; }
+.planning-opening-wall { stroke-dasharray: 4 4; }
+.planning-opening-ghost { stroke: #81ded2; stroke-width: 5; }
+#openingMeasure { color: #b7dcff; font-variant-numeric: tabular-nums; }
+.planning-zone, .planning-furniture { fill: #4a93bf; fill-opacity: .31; stroke: #94d1f6; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.planning-zone { stroke-dasharray: 6 4; }
+.planning-joint { fill: #202b3d; stroke: #b6c8df; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.planning-label { fill: #f0f8ff; stroke: #212a39; paint-order: stroke; }
 #plan[data-mode="priorities"], #plan[data-mode="priorities"] .board { cursor: crosshair; }
 .optimizer-note, .optimization-row small { color: var(--muted); font-size: .8125rem; }
 #optimizerResults { display: grid; gap: 6px; }
@@ -271,4 +283,33 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
 @media (max-width: 380px) {
   .canvas-top { flex-wrap: wrap; }
   .workspace.is-large .settings { top: 110px; }
+}
+.wide-dialog { width: min(94vw, 950px); max-width: none; }
+.planning-form { display: grid; gap: 8px; }
+.inline-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.table-wrap { overflow: auto; }
+.comparison-table { border-collapse: collapse; width: 100%; text-align: left; }
+.comparison-table th, .comparison-table td { border-bottom: 1px solid var(--line); padding: 8px; vertical-align: middle; font-size: .875rem; }
+.comparison-table button { margin: 3px; }
+.library-actions { flex-wrap: wrap; }
+.saved-project { flex-wrap: wrap; }
+#installationPlan svg { display: block; width: 100%; height: auto; max-height: 430px; margin: 12px 0; background: #f7f8fb; border: 1px solid var(--line); }
+#installationRows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 8px; }
+.cut-card { padding: 12px; border: 1px solid var(--line); border-radius: 8px; break-inside: avoid; }
+.cut-card h3 { font-size: .95rem; }
+.cut-card svg { display: block; width: 100%; height: 108px; margin-top: 6px; }
+.cut-card p { margin: 4px 0; font-size: .78rem; }
+.cut-outline { fill: #dce5ef; stroke: #36465d; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cut-number, .mount-number { text-anchor: middle; dominant-baseline: central; pointer-events: none; fill: #172436; }
+.cut-number { stroke: #fff; stroke-width: .075em; paint-order: stroke; }
+.mount-piece { fill: #e9cda6; stroke: #526074; stroke-width: .65; vector-effect: non-scaling-stroke; }
+.mount-done { fill: #b9daca; }
+.mount-check { display: flex; flex-direction: row; align-items: center; gap: 5px; margin-top: 5px; }
+@media print {
+  body.printing-installation > :not(#installationDialog) { display: none !important; }
+  body.printing-installation #installationDialog { position: static; inset: auto; margin: 0; padding: 0; width: 100%; max-height: none; overflow: visible; border: 0; }
+  body.printing-installation #installationDialog::backdrop { display: none; }
+  body.printing-installation .installation-controls, body.printing-installation #installationPaging,
+  body.printing-installation #installationDialog .close, body.printing-installation .mount-check { display: none; }
+  body.printing-installation #installationPlan svg { max-height: 270px; }
 }

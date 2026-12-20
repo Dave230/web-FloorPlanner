@@ -1,8 +1,11 @@
 import './style.css';
 import { bounds, containsObstacle, floorGeometry, planLayout, projectOntoEdge, rectangle, validRing, wallClearances } from './geometry.js';
-import { angles, deleteProject, groutSizes, newProject, readProjects, saveProject, templateGeometry, validateProject } from './project.js';
+import { angles, groutSizes, newProject, templateGeometry, validateProject } from './project.js';
+import { importLibrary, lastProject, listProjects, removeFromLibrary, saveToLibrary, setActive } from './library.js';
 import { createPlanView, measured, rounded } from './view.js';
 import { showIcons } from './icons.js';
+import { currentVariant, furniture, objectLabels, projectJoints, validPoint, variantLayout } from './planning.js';
+import { createInstallation } from './installation.js';
 
 const $ = selector => document.querySelector(selector);
 const svg = $('#plan');
@@ -23,12 +26,9 @@ const toggleWorkspace = $('#toggleWorkspace');
 const toggleSidebar = $('#toggleSidebar');
 const narrowWorkspace = window.matchMedia('(max-width: 760px)');
 let project = newProject();
-try {
-  const [last] = readProjects();
-  if (last) project = last;
-} catch { /* The editor and file export still work if storage is unavailable. */ }
 
 let dirty = false, mode = 'inspect', draft, drag, toastTimer;
+let saveQueue = Promise.resolve(), savedRevision = 0;
 let frame = 0, cachedFloor, shownRoom, shownObstacles, lockedPanel;
 let geometryDraft, selectedObstacle, selectedWall, selectedSlope, shownSlopes, contextAction, skipPlanClick;
 const isTiles = () => project.material === 'tiles';
@@ -36,10 +36,75 @@ const activeSettings = () => isTiles() ? project.tileSettings : project.settings
 const groutSelect = $('#grout');
 groutSelect.replaceChildren(...groutSizes.map(size => new Option(measured(size) + ' mm', size)));
 let optimization, worker, preview;
+let planTool, editedMark;
+const history = { previous: [], next: [], current: JSON.stringify(project), group: undefined };
+
+function historyButtons() {
+  $('#undo').disabled = !history.previous.length;
+  $('#redo').disabled = !history.next.length;
+}
+
+function recordEdit(group) {
+  const next = JSON.stringify(project);
+  if (next === history.current) return;
+  if (!group || history.group !== group) {
+    history.previous.push(history.current);
+    if (history.previous.length > 60) history.previous.shift();
+  }
+  history.current = next;
+  history.group = group;
+  history.next = [];
+  dirty = true;
+  historyButtons();
+  if (!group) queueSave();
+}
+
+function queueSave() {
+  const snapshot = structuredClone(project);
+  const revision = ++savedRevision;
+  const saved = saveQueue.then(() => saveToLibrary(snapshot));
+  saveQueue = saved.then(() => {
+    if (revision === savedRevision && project.id === snapshot.id && JSON.stringify(project) === JSON.stringify(snapshot)) dirty = false;
+  }).catch(() => {
+    if (revision === savedRevision && project.id === snapshot.id) toast('Autozapis niedostępny. Wyeksportuj projekt do pliku JSON.');
+  });
+  return saved;
+}
+
+function moveHistory(redo = false) {
+  const from = redo ? history.next : history.previous;
+  const to = redo ? history.previous : history.next;
+  if (!from.length) return;
+  to.push(history.current);
+  history.current = from.pop();
+  history.group = undefined;
+  project = JSON.parse(history.current);
+  dirty = true;
+  queueSave();
+  clearOptimization();
+  setMode('inspect');
+  syncInputs();
+  historyButtons();
+  scheduleRender();
+}
+
+$('#undo').addEventListener('click', () => moveHistory());
+$('#redo').addEventListener('click', () => moveHistory(true));
+document.addEventListener('keydown', event => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || document.querySelector('dialog[open]')) return;
+  const key = event.key.toLowerCase();
+  if (key !== 'z' && key !== 'y') return;
+  event.preventDefault();
+  moveHistory(key === 'y' || event.shiftKey);
+});
+
+$('#openInstallation').addEventListener('click', createInstallation(() => project, recordEdit));
 
 function optimizerInput() {
   return {
     room: project.room, obstacles: project.obstacles, priorities: project.wallPriorities,
+    joints: projectJoints(project), start: project.planning.start, symmetry: project.planning.symmetry,
+    zones: project.planning.marks.filter(mark => mark.type === 'zone').map(mark => mark.points),
     settings: { ...activeSettings(), grout: isTiles() ? activeSettings().grout : 0 }
   };
 }
@@ -63,7 +128,8 @@ function drawOptimizationResults(result) {
   const labels = [
     project.wallPriorities.length ? 'Najlepsze przy ważnych ścianach' : 'Najmniej problematycznych elementów',
     'Najmniej materiału',
-    'Kompromis'
+    'Kompromis',
+    'Najbardziej symetryczne docinki'
   ];
   const rows = document.createDocumentFragment();
   function row(label, item, candidate = false) {
@@ -73,7 +139,8 @@ function drawOptimizationResults(result) {
     title.textContent = label;
     const detail = document.createElement('small');
     detail.textContent = item.needed + ' szt. · odpad ' + measured(item.waste) + '% · problemy: ' + item.issues
-      + (project.wallPriorities.length ? ' (ważne ściany: ' + item.priorityIssues + ')' : '');
+      + (project.wallPriorities.length || project.planning.marks.some(mark => mark.type === 'zone') ? ' (priorytety: ' + item.priorityIssues + ')' : '')
+      + (item.symmetry == null ? '' : ' · różnica skrajnych docinek: ' + measured(item.symmetry) + ' mm');
     element.append(title, detail);
     if (candidate) {
       element.type = 'button';
@@ -107,6 +174,10 @@ $('#choosePriorities').addEventListener('click', () => {
   if (mode !== 'priorities') return;
   if (workspace.classList.contains('is-large') && narrowWorkspace.matches) showSidebar(false);
   svg.scrollIntoView({ block: 'nearest' });
+});
+$('#chooseSymmetry').addEventListener('click', () => {
+  setMode(mode === 'symmetry' ? 'inspect' : 'symmetry');
+  if (mode === 'symmetry') svg.scrollIntoView({ block: 'nearest' });
 });
 $('#optimize').addEventListener('click', () => {
   if (worker) {
@@ -190,7 +261,8 @@ function panelInfo(target) {
       + (piece.reasons.length ? ' · ' + piece.reasons.join(', ') : '')
     : mode === 'pan' ? 'Przeciągnij rzut, aby przesunąć widok bez zmiany układu.'
       : mode === 'edit' ? 'Przeciągnij narożnik, ścianę lub przeszkodę. Kliknij skos, aby go edytować.'
-        : mode === 'priorities' ? 'Kliknij ścianę na rzucie, aby włączyć lub wyłączyć priorytet.'
+        : mode === 'symmetry' ? 'Wskaż dwie przeciwległe, równoległe ściany.'
+          : mode === 'priorities' ? 'Kliknij ścianę na rzucie, aby włączyć lub wyłączyć priorytet.'
           : 'Wskaż ' + (isTiles() ? 'płytkę' : 'panel') + ', aby sprawdzić wymiary i numer rzędu.';
 }
 
@@ -287,11 +359,11 @@ function render() {
   const message = $('#layoutMessage');
   let layout, area;
   try {
-    if (changedRoom || cachedFloor?.gap !== settings.gap) {
-      cachedFloor = { ...floorGeometry(room, obstacles, settings.gap), gap: settings.gap };
+    if (changedRoom || cachedFloor?.gap !== settings.gap || cachedFloor?.marks !== project.planning.marks) {
+      cachedFloor = { ...floorGeometry(room, obstacles, settings.gap, projectJoints(project)), gap: settings.gap, marks: project.planning.marks };
     }
     area = cachedFloor.area;
-    layout = planLayout(cachedFloor.surface, { ...settings, grout: isTiles() ? settings.grout : 0 }, room[0]);
+    layout = planLayout(cachedFloor.surface, { ...settings, grout: isTiles() ? settings.grout : 0 }, project.planning.start ?? room[0]);
     message.textContent = layout.message ?? '';
   } catch (error) {
     console.error(error);
@@ -302,7 +374,11 @@ function render() {
   message.hidden = !message.textContent;
   view.drawPanels(layout, isTiles());
   view.drawPriorities(room, project.wallPriorities);
+  drawPlanning();
   $('#priorityCount').textContent = 'Ważne ściany: ' + project.wallPriorities.length;
+  $('#symmetryStatus').textContent = project.planning.symmetry.length
+    ? 'Ściany do symetrii: ' + project.planning.symmetry.map(i => i + 1).join(', ')
+    : 'Opcjonalnie wskaż dwie przeciwległe, równoległe ściany.';
   lockedPanel = undefined;
   panelInfo();
   view.drawEditing(mode, draft);
@@ -371,7 +447,9 @@ function setMode(nextMode) {
   closePlanMenu();
   mode = nextMode;
   $('#choosePriorities').setAttribute('aria-pressed', String(mode === 'priorities'));
+  $('#chooseSymmetry').setAttribute('aria-pressed', String(mode === 'symmetry'));
   if (mode !== 'draw') draft = undefined;
+  if (mode !== 'planning') planTool = undefined;
   svg.dataset.mode = mode;
   lockedPanel = undefined;
   selectedObstacle = selectedWall = undefined;
@@ -383,16 +461,18 @@ function setMode(nextMode) {
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
   });
-  $('#drawingTip').hidden = mode !== 'draw';
+  $('#drawingTip').hidden = mode !== 'draw' && mode !== 'planning';
   view.drawEditing(mode, draft);
+  drawPlanning();
 }
 
 function changeGeometry(room, obstacles, template, fit = false) {
   if ((fit || room.length !== project.room.length) && JSON.stringify(room) !== JSON.stringify(project.room)) {
     project.wallPriorities = [];
+    project.planning.symmetry = [];
   }
   Object.assign(project, { room, obstacles, template });
-  dirty = true;
+  recordEdit();
   syncInputs();
   if (fit) view.fit(room);
   scheduleRender();
@@ -400,7 +480,7 @@ function changeGeometry(room, obstacles, template, fit = false) {
 
 function changeSlopes(slopes) {
   project.slopes = slopes;
-  dirty = true;
+  recordEdit();
   syncInputs();
   scheduleRender();
 }
@@ -411,9 +491,291 @@ function updateOffset(x, y) {
   settings.offsetY = Math.max(-100000, Math.min(100000, Math.round(y)));
   document.querySelector('[data-key="offsetX"]').value = settings.offsetX;
   document.querySelector('[data-key="offsetY"]').value = settings.offsetY;
-  dirty = true;
+  recordEdit(drag);
   scheduleRender();
 }
+
+function drawPlanning(cursor) {
+  const isOpening = planTool && opening(planTool.type);
+  const pending = planTool && !isOpening ? [...planTool.points, ...(cursor ? [cursor] : [])] : null;
+  const measurement = $('#openingMeasure');
+  let guide;
+  if (isOpening) {
+    const wall = planTool.wall ?? (cursor && nearestWall(cursor));
+    if (wall) {
+      const { length, position } = wallAxis(wall);
+      const point = cursor ? projectOntoEdge(cursor, wall.start, wall.end).map(Math.round) : planTool.points[0];
+      const anchor = planTool.points[0];
+      const footprint = anchor && fitOpening(anchor, point, planTool.width, wall);
+      guide = { wall, point, footprint };
+      const at = position(point);
+      const distances = [at, length - at].map(value => measured(Math.max(0, value)) + ' mm');
+      measurement.textContent = 'Punkt od narożników: ' + distances.join(' / ');
+      if (footprint) {
+        const [from, to] = footprint.map(position).sort((a, b) => a - b);
+        measurement.textContent += ' · Od narożników do krawędzi otworu: ' + measured(Math.max(0, from))
+          + ' / ' + measured(Math.max(0, length - to)) + ' mm';
+      }
+    }
+  }
+  measurement.hidden = !guide;
+  view.drawPlanning(project.planning.marks, project.planning.start, pending, project.planning.symmetry, guide);
+}
+
+function parallelWalls(first, second) {
+  const [a, b] = [first, second].map(index => {
+    const start = project.room[index], end = project.room[(index + 1) % project.room.length];
+    return [end[0] - start[0], end[1] - start[1]];
+  });
+  return Math.abs(a[0] * b[1] - a[1] * b[0]) <= Math.hypot(...a) * Math.hypot(...b) * .02
+    && a[0] * b[0] + a[1] * b[1] < 0;
+}
+
+const planningDialog = $('#planningDialog');
+const planKind = $('#planKind');
+const markName = $('#markName');
+const markWidth = $('#markWidth');
+const markHeight = $('#markHeight');
+planKind.replaceChildren(new Option('Punkt startowy', 'start'), ...Object.entries(objectLabels).map(([key, label]) => new Option(label, key)));
+
+const opening = kind => kind === 'door' || kind === 'window';
+function syncPlanningForm(defaults = false) {
+  const kind = planKind.value;
+  const named = kind !== 'start';
+  $('#markNameField').hidden = !named;
+  $('#markWidthField').hidden = !opening(kind) && !furniture.includes(kind) && kind !== 'joint';
+  $('#markHeightField').hidden = !opening(kind) && !furniture.includes(kind);
+  markWidth.disabled = $('#markWidthField').hidden;
+  markHeight.disabled = $('#markHeightField').hidden;
+  $('#markWidthField').firstChild.textContent = kind === 'joint' ? 'Szerokość profilu (mm)' : 'Długość (mm)';
+  $('#markHeightField').firstChild.textContent = opening(kind) ? 'Wysokość (mm)' : 'Głębokość (mm)';
+  $('#updateMark').hidden = editedMark === undefined;
+  $('#planToolHint').textContent = kind === 'start' ? 'Kliknij narożnik albo dowolny punkt rzutu.'
+    : opening(kind) ? 'Wskaż początek na ścianie, potem kierunek otworu.'
+      : kind === 'zone' ? 'Klikaj narożniki strefy i wybierz Zakończ.'
+        : furniture.includes(kind) ? 'Wskaż środek krótszego boku i kierunek dłuższej krawędzi.'
+          : 'Wskaż dwa punkty na rzucie.';
+  if (!defaults) return;
+  markName.value = objectLabels[kind] ?? '';
+  const dimensions = { door: [900, 2050], window: [1200, 1300], sofa: [2100, 900], cabinet: [1200, 600], bed: [2000, 1600], tv: [1400, 400], joint: [10, 1] };
+  [markWidth.value, markHeight.value] = dimensions[kind] ?? [1, 1];
+}
+
+function saveMark(mark, index) {
+  const marks = [...project.planning.marks];
+  if (index === undefined) marks.push(mark);
+  else marks[index] = mark;
+  project.planning.marks = marks;
+  recordEdit();
+  scheduleRender();
+}
+
+function showPlanningDialog(index) {
+  editedMark = index;
+  const mark = project.planning.marks[index];
+  planKind.disabled = !!mark;
+  if (mark) {
+    planKind.value = mark.type;
+    markName.value = mark.label;
+    markWidth.value = mark.width;
+    markHeight.value = mark.height || 1;
+  }
+  syncPlanningForm(!mark);
+  const [x, y] = project.planning.start ?? project.room[0];
+  $('#startCoordinates').elements.x.value = x;
+  $('#startCoordinates').elements.y.value = y;
+  const list = $('#planningMarks');
+  list.replaceChildren(...project.planning.marks.map((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'saved-project';
+    const name = document.createElement('div');
+    name.textContent = item.label;
+    const edit = document.createElement('button');
+    edit.textContent = 'Edytuj';
+    edit.addEventListener('click', () => showPlanningDialog(i));
+    const remove = document.createElement('button');
+    remove.textContent = 'Usuń';
+    remove.addEventListener('click', () => {
+      project.planning.marks = project.planning.marks.filter((_, n) => n !== i);
+      recordEdit();
+      scheduleRender();
+      showPlanningDialog();
+    });
+    row.append(name, edit, remove);
+    return row;
+  }));
+  if (!planningDialog.open) planningDialog.showModal();
+}
+
+function wallAxis(wall) {
+  const [x, y] = wall.start;
+  const dx = wall.end[0] - x, dy = wall.end[1] - y, length = Math.hypot(dx, dy);
+  const ux = dx / length, uy = dy / length;
+  return {
+    length,
+    position: ([px, py]) => Math.max(0, Math.min(length, (px - x) * ux + (py - y) * uy)),
+    point: distance => [Math.round(x + distance * ux), Math.round(y + distance * uy)]
+  };
+}
+
+function fitOpening(anchor, direction, width, wall) {
+  const { length, position, point } = wallAxis(wall);
+  if (width > length) return;
+  const from = position(anchor);
+  const reversed = position(direction) < from;
+  const left = Math.max(0, Math.min(length - width, reversed ? from - width : from));
+  return reversed ? [point(left + width), point(left)] : [point(left), point(left + width)];
+}
+
+function resizedMark(mark, points, wall) {
+  const [a, b] = points;
+  const dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy);
+  if (!length) return;
+  if (opening(mark.type)) return wall && fitOpening(a, b, mark.width, wall);
+  if (furniture.includes(mark.type)) return [a, [Math.round(a[0] + dx * mark.width / length), Math.round(a[1] + dy * mark.width / length)]];
+  return points;
+}
+
+function applyStart(point) {
+  if (!validPoint(point)) return;
+  project.planning.start = point;
+  recordEdit();
+  setMode('inspect');
+  scheduleRender();
+}
+
+$('#openPlanning').addEventListener('click', () => showPlanningDialog());
+planKind.addEventListener('change', () => syncPlanningForm(true));
+$('#startCoordinates').addEventListener('submit', event => {
+  event.preventDefault();
+  const { x, y } = event.currentTarget.elements;
+  applyStart([x.valueAsNumber, y.valueAsNumber]);
+  planningDialog.close();
+});
+$('#resetStart').addEventListener('click', () => {
+  project.planning.start = null;
+  recordEdit();
+  showPlanningDialog();
+  scheduleRender();
+});
+
+$('#planToolForm').addEventListener('submit', event => {
+  event.preventDefault();
+  const type = planKind.value;
+  const mark = {
+    type, label: markName.value.trim() || objectLabels[type],
+    width: markWidth.disabled ? 1 : markWidth.valueAsNumber, height: markHeight.disabled ? 0 : markHeight.valueAsNumber
+  };
+  if (event.submitter?.value === 'update' && editedMark !== undefined) {
+    const old = project.planning.marks[editedMark];
+    const points = type === 'zone' ? old.points : resizedMark(mark, old.points, nearestWall(old.points[0]));
+    if (!points?.every(validPoint)) return toast('Element nie mieści się na tej krawędzi.');
+    saveMark({ ...mark, points }, editedMark);
+    showPlanningDialog(editedMark);
+    return;
+  }
+  if (type !== 'start' && editedMark === undefined && project.planning.marks.length >= 100) return toast('Projekt może mieć do 100 adnotacji.');
+  planTool = { ...mark, points: [], index: editedMark };
+  $('#drawingText').textContent = $('#planToolHint').textContent;
+  $('#finishShape').disabled = true;
+  planningDialog.close();
+  setMode('planning');
+  if (workspace.classList.contains('is-large') && narrowWorkspace.matches) showSidebar(false);
+  svg.scrollIntoView({ block: 'nearest' });
+});
+
+function completePlanning() {
+  const { points, index, wall, ...mark } = planTool;
+  const result = mark.type === 'zone' ? (validRing(points) ? points : undefined) : resizedMark(mark, points, wall);
+  if (!result?.every(validPoint)) {
+    if (mark.type !== 'zone') points.pop();
+    drawPlanning();
+    return toast('Sprawdź punkty lub wymiary elementu. Otwór musi zmieścić się na jednej ścianie.');
+  }
+  saveMark({ ...mark, points: result }, index);
+  setMode('inspect');
+}
+
+function addPlanningPoint(event) {
+  const { x, y } = view.point(event);
+  let point = snapped(event);
+  if (planTool.type === 'start') {
+    const corner = project.room.find(([px, py]) => Math.hypot(px - x, py - y) <= 12 * view.unit);
+    applyStart(corner ?? point);
+    return;
+  }
+  if (opening(planTool.type) && !planTool.points.length) {
+    const wall = nearestWall([x, y]);
+    if (!wall) return toast('Początek otworu wskaż na ścianie.');
+    if (planTool.width > wallAxis(wall).length) return toast('Otwór jest szerszy niż ta ściana.');
+    planTool.wall = wall;
+    $('#drawingText').textContent = 'Wskaż kierunek otworu wzdłuż zaznaczonej ściany.';
+  }
+  if (planTool.wall) point = projectOntoEdge([x, y], planTool.wall.start, planTool.wall.end).map(Math.round);
+  if (planTool.points.length < 150 && !planTool.points.some(p => p.join() === point.join())) planTool.points.push(point);
+  if (planTool.type !== 'zone' && planTool.points.length === 2) completePlanning();
+  else $('#finishShape').disabled = planTool.points.length < 3;
+  drawPlanning([x, y]);
+}
+
+const variantsDialog = $('#variantsDialog');
+function showVariants() {
+  const variants = [currentVariant(project), ...project.planning.variants];
+  $('#variantRows').replaceChildren(...variants.map((variant, index) => {
+    const row = document.createElement('tr');
+    const layout = variantLayout(project, variant);
+    const { pattern, angle, length, width } = variant.settings;
+    const cells = [
+      (variant.name ?? 'Bieżący układ') + ' · ' + (variant.material === 'tiles' ? 'Płytki' : 'Panele') + ' · ' + (pattern === 'herringbone' ? 'Jodełka ' : 'Prosty ') + angle + '°',
+      layout.message ?? (layout.needed + ' szt. / ' + measured(layout.needed * length * width / 1e6) + ' m²'),
+      layout.message ? '—' : measured(layout.waste) + '%', layout.message ? '—' : layout.warnings
+    ];
+    for (const value of cells) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    }
+    const actions = document.createElement('td');
+    if (index) {
+      const apply = document.createElement('button');
+      apply.textContent = 'Wczytaj';
+      apply.addEventListener('click', () => {
+        project.material = variant.material;
+        if (isTiles()) project.tileSettings = { ...variant.settings };
+        else project.settings = { ...variant.settings };
+        project.planning.start = variant.start;
+        recordEdit();
+        syncInputs();
+        scheduleRender();
+        variantsDialog.close();
+      });
+      const remove = document.createElement('button');
+      remove.textContent = 'Usuń';
+      remove.addEventListener('click', () => {
+        project.planning.variants.splice(index - 1, 1);
+        recordEdit();
+        showVariants();
+      });
+      actions.append(apply, remove);
+    }
+    row.append(actions);
+    return row;
+  }));
+  if (!variantsDialog.open) variantsDialog.showModal();
+}
+
+$('#openVariants').addEventListener('click', showVariants);
+$('#variantForm').addEventListener('submit', event => {
+  event.preventDefault();
+  if (project.planning.variants.length >= 12) return toast('Usuń jeden z wariantów. Limit to 12 wariantów na projekt.');
+  const input = $('#variantName');
+  const name = input.value.trim();
+  if (!name) return;
+  project.planning.variants.push({ ...currentVariant(project), name });
+  input.value = '';
+  recordEdit();
+  showVariants();
+});
 
 settingsInputs.forEach(input => {
   input.addEventListener('input', () => {
@@ -421,7 +783,7 @@ settingsInputs.forEach(input => {
     const key = input.dataset.key;
     const value = input.type === 'number' ? input.valueAsNumber : key === 'stagger' ? input.value : Number(input.value);
     activeSettings()[key] = value;
-    dirty = true;
+    recordEdit();
     scheduleRender();
   });
   input.addEventListener('change', () => {
@@ -435,7 +797,7 @@ document.querySelectorAll('[data-pattern]').forEach(button => button.addEventLis
   if (pattern === settings.pattern) return;
   settings.pattern = pattern;
   if (!angles(pattern).includes(settings.angle)) settings.angle = angles(pattern)[0];
-  dirty = true;
+  recordEdit();
   syncInputs();
   scheduleRender();
 }));
@@ -443,7 +805,7 @@ document.querySelectorAll('[data-pattern]').forEach(button => button.addEventLis
 document.querySelectorAll('[data-material]').forEach(button => button.addEventListener('click', () => {
   if (button.dataset.material === project.material) return;
   project.material = button.dataset.material;
-  dirty = true;
+  recordEdit();
   syncInputs();
   scheduleRender();
 }));
@@ -454,13 +816,13 @@ document.querySelectorAll('[data-mode].tool').forEach(button => {
 
 nameInput.addEventListener('input', () => {
   project.name = nameInput.value.trim();
-  dirty = true;
+  recordEdit();
 });
-$('#snap').addEventListener('change', event => { project.snap = event.target.checked; dirty = true; });
+$('#snap').addEventListener('change', event => { project.snap = event.target.checked; recordEdit(); });
 $('#template').addEventListener('change', event => {
   if (event.target.value === 'custom') {
     project.template = 'custom';
-    dirty = true;
+    recordEdit();
     return;
   }
   const next = templateGeometry(event.target.value);
@@ -474,7 +836,7 @@ $('#template').addEventListener('change', event => {
 });
 $('#mirror').addEventListener('change', event => {
   activeSettings().mirror = event.target.checked;
-  dirty = true;
+  recordEdit();
   scheduleRender();
 });
 $('#resetOffset').addEventListener('click', () => updateOffset(0, 0));
@@ -511,13 +873,13 @@ function finishDrawing() {
 $('#drawRoom').addEventListener('click', () => startDrawing('room'));
 $('#drawObstacle').addEventListener('click', () => startDrawing('obstacle'));
 $('#drawSlope').addEventListener('click', () => startDrawing('slope'));
-$('#finishShape').addEventListener('click', finishDrawing);
+$('#finishShape').addEventListener('click', () => planTool ? completePlanning() : finishDrawing());
 $('#cancelShape').addEventListener('click', () => setMode('inspect'));
 document.addEventListener('keydown', event => {
   if (geometryDialog.open || projectsDialog.open) return;
   if (event.key === 'Escape') {
     if (!planMenu.hidden) closePlanMenu();
-    else if (draft) setMode('inspect');
+    else if (draft || planTool || mode === 'symmetry' || mode === 'priorities') setMode('inspect');
     else if (workspace.classList.contains('is-large')) expandWorkspace(false);
   }
   if (event.key === 'Enter' && event.target === document.body && draft?.points.length >= 3) finishDrawing();
@@ -587,7 +949,7 @@ function slopeAt(x, y) {
 }
 
 svg.addEventListener('contextmenu', event => {
-  if (draft || drag) return;
+  if (draft || planTool || drag) return;
   const obstacle = event.target.closest('[data-obstacle]');
   if (obstacle) {
     openPlanMenu(event, 'Przesuń przeszkodę', () => {
@@ -677,6 +1039,11 @@ svg.addEventListener('pointermove', event => {
     view.drawEditing(mode, draft, null, drag.preview, drag.shape === 0 ? drag.vertex : null, drag.wall?.index);
   } else if (draft) {
     view.drawEditing(mode, draft, snapped(event));
+  } else if (planTool && opening(planTool.type)) {
+    const { x, y } = view.point(event);
+    drawPlanning([x, y]);
+  } else if (planTool && planTool.points.length) {
+    drawPlanning(snapped(event));
   } else if (mode === 'inspect' && !lockedPanel) panelInfo(event.target);
 });
 
@@ -700,6 +1067,10 @@ function endDrag(commit) {
     else toast('Nie można zmienić obrysu: boki się przecinają lub punkt się powtarza.');
   }
   skipPlanClick = drag.kind !== 'wall' || Boolean(drag.preview);
+  if (history.group === drag) {
+    history.group = undefined;
+    queueSave();
+  }
   drag = undefined;
   svg.classList.remove('dragging');
   view.drawEditing(mode, draft);
@@ -711,10 +1082,13 @@ svg.addEventListener('lostpointercapture', () => endDrag(false));
 svg.addEventListener('pointerleave', () => {
   if (!drag && !lockedPanel) panelInfo();
   if (draft) view.drawEditing(mode, draft);
+  if (planTool) drawPlanning();
 });
 svg.addEventListener('click', event => {
   if (skipPlanClick || event.shiftKey || event.button !== 0) return;
-  if (draft) {
+  if (planTool) {
+    addPlanningPoint(event);
+  } else if (draft) {
     const point = snapped(event);
     const first = draft.points[0];
     if (draft.points.length >= 3 && Math.hypot(first[0] - point[0], first[1] - point[1]) < 10 * view.unit) {
@@ -724,15 +1098,23 @@ svg.addEventListener('click', event => {
       $('#finishShape').disabled = draft.points.length < 3;
       view.drawEditing(mode, draft);
     }
-  } else if (mode === 'priorities') {
+  } else if (mode === 'priorities' || mode === 'symmetry') {
     const { x, y } = view.point(event);
     const wall = nearestWall([x, y]);
     if (wall) {
-      const { wallPriorities } = project;
-      project.wallPriorities = wallPriorities.includes(wall.index)
-        ? wallPriorities.filter(i => i !== wall.index)
-        : [...wallPriorities, wall.index];
-      dirty = true;
+      if (mode === 'symmetry') {
+        const selected = project.planning.symmetry;
+        if (selected.includes(wall.index)) project.planning.symmetry = selected.filter(i => i !== wall.index);
+        else if (selected.length === 2) project.planning.symmetry = [wall.index];
+        else if (selected.length && !parallelWalls(selected[0], wall.index)) return toast('Wybierz drugą ścianę równoległą do pierwszej.');
+        else project.planning.symmetry = [...selected, wall.index];
+      } else {
+        const { wallPriorities } = project;
+        project.wallPriorities = wallPriorities.includes(wall.index)
+          ? wallPriorities.filter(i => i !== wall.index)
+          : [...wallPriorities, wall.index];
+      }
+      recordEdit();
       scheduleRender();
     }
   } else if (mode === 'edit') {
@@ -853,52 +1235,65 @@ function currentProject() {
   return validateProject(project);
 }
 
-$('#save').addEventListener('click', () => {
+$('#save').addEventListener('click', async () => {
   const current = currentProject();
   if (!current) return;
   try {
-    saveProject(current);
     project.name = current.name;
     nameInput.value = current.name;
-    dirty = false;
+    history.current = JSON.stringify(project);
+    await queueSave();
     toast('Projekt zapisany w tej przeglądarce.');
   } catch {
     toast('Nie udało się zapisać lokalnie. Użyj Eksportuj, aby zachować plik.');
   }
 });
 
+function downloadJSON(name, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 $('#export').addEventListener('click', () => {
   const current = currentProject();
   if (!current) return;
-  const url = URL.createObjectURL(new Blob([JSON.stringify(current, null, 2)], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = (current.name.replace(/[^\p{L}\p{N} _-]/gu, '_') || 'projekt') + '.panele.json';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadJSON((current.name.replace(/[^\p{L}\p{N} _-]/gu, '_') || 'projekt') + '.panele.json', current);
   toast('Wyeksportowano projekt do pliku JSON.');
 });
 
-function loadProject(next, unsaved = false) {
+async function loadProject(next, create = false) {
+  await saveQueue;
   if (dirty && !window.confirm('Bieżący projekt ma niezapisane zmiany. Przejść do innego projektu?')) return false;
   clearOptimization();
-  project = next;
-  dirty = unsaved;
+  project = validateProject(next);
+  history.previous = [];
+  history.next = [];
+  history.current = JSON.stringify(project);
+  history.group = undefined;
+  historyButtons();
+  dirty = create;
   syncInputs();
   setMode('inspect');
   view.fit(project.room);
   render();
   projectsDialog.close();
+  if (create) queueSave();
+  else setActive(project.id).catch(() => {});
   return true;
 }
 
-function renderProjectList() {
+async function renderProjectList() {
   const list = $('#projectList');
   const error = $('#projectError');
   list.replaceChildren();
   error.textContent = '';
   try {
-    const records = readProjects();
+    await saveQueue;
+    const records = await listProjects();
     if (!records.length) list.textContent = 'Nie ma jeszcze zapisanych projektów.';
     for (const record of records) {
       const row = document.createElement('div');
@@ -912,14 +1307,28 @@ function renderProjectList() {
       const open = document.createElement('button');
       open.textContent = 'Otwórz';
       open.addEventListener('click', () => loadProject(record));
+      const duplicate = document.createElement('button');
+      duplicate.textContent = 'Duplikuj';
+      duplicate.addEventListener('click', () => loadProject({
+        ...record, id: crypto.randomUUID(), name: record.name.slice(0, 70) + ' – kopia'
+      }, true));
       const remove = document.createElement('button');
       remove.textContent = 'Usuń';
-      remove.addEventListener('click', () => {
+      remove.addEventListener('click', async () => {
         if (!window.confirm('Usunąć zapis projektu „' + record.name + '”?')) return;
-        try { deleteProject(record.id); renderProjectList(); }
+        try {
+          await saveQueue;
+          await removeFromLibrary(record.id);
+          if (record.id === project.id) {
+            dirty = false;
+            const remaining = await lastProject();
+            await loadProject(remaining ?? newProject());
+          }
+          if (projectsDialog.open) await renderProjectList();
+        }
         catch { error.textContent = 'Nie udało się usunąć projektu.'; }
       });
-      row.append(text, open, remove);
+      row.append(text, open, duplicate, remove);
       list.append(row);
     }
   } catch {
@@ -931,17 +1340,44 @@ $('#openProjects').addEventListener('click', () => {
   renderProjectList();
   projectsDialog.showModal();
 });
-$('#newProject').addEventListener('click', () => loadProject(newProject()));
+$('#newProject').addEventListener('click', () => loadProject(newProject(), true));
+$('#saveAs').addEventListener('click', () => {
+  const name = window.prompt('Nazwa nowej kopii projektu:', project.name);
+  if (name?.trim()) loadProject({ ...project, id: crypto.randomUUID(), name: name.trim().slice(0, 80) }, true);
+});
+$('#exportLibrary').addEventListener('click', async () => {
+  try {
+    await saveQueue;
+    const records = await listProjects();
+    downloadJSON('floorplanner-kopia-' + new Date().toISOString().slice(0, 10) + '.json', { type: 'floorplanner-backup', version: 1, projects: records });
+    toast('Wyeksportowano całą bibliotekę.');
+  } catch { $('#projectError').textContent = 'Nie udało się wyeksportować biblioteki.'; }
+});
+$('#persistLibrary').addEventListener('click', async () => {
+  try {
+    const persistent = await navigator.storage?.persist?.();
+    $('#projectError').textContent = persistent
+      ? 'Przeglądarka przyznała trwałe przechowywanie danych.'
+      : 'Przeglądarka nie przyznała trwałego przechowywania. Nadal możesz zapisywać i eksportować projekty.';
+  } catch { $('#projectError').textContent = 'Nie udało się wysłać prośby o trwały zapis.'; }
+});
 $('#import').addEventListener('click', () => $('#importFile').click());
 $('#importFile').addEventListener('change', async event => {
   const file = event.target.files[0];
   event.target.value = '';
   if (!file) return;
   try {
-    if (file.size > 2 * 1024 * 1024) throw new Error('Plik projektu jest za duży.');
-    const next = validateProject(JSON.parse(await file.text()));
+    if (file.size > 20 * 1024 * 1024) throw new Error('Plik projektu jest za duży.');
+    const input = JSON.parse(await file.text());
+    if (input?.type === 'floorplanner-backup' && input.version === 1) {
+      const count = await importLibrary(input.projects);
+      await renderProjectList();
+      toast('Dodano projekty z kopii: ' + count + '.');
+      return;
+    }
+    const next = validateProject(input);
     next.id = crypto.randomUUID();
-    if (loadProject(next, true)) toast('Projekt wczytany. Zapisz go, aby zachować go w tej przeglądarce.');
+    if (await loadProject(next, true)) toast('Projekt wczytany do bieżącej biblioteki.');
   } catch {
     $('#projectError').textContent = 'Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera paneli.';
   }
@@ -952,3 +1388,7 @@ syncInputs();
 view.fit(project.room);
 render();
 setMode('inspect');
+historyButtons();
+lastProject().then(last => {
+  if (last && savedRevision === 0 && !dirty) return loadProject(last);
+}).catch(() => toast('Biblioteka lokalna niedostępna. Możesz nadal eksportować projekty.'));

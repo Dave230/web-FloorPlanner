@@ -1,6 +1,6 @@
 import { rectangle, validRing } from './geometry.js';
+import { normalizePlanning } from './planning.js';
 
-const key = 'planer-paneli:projects:v1';
 export const groutSizes = [1, 1.5, 2, 2.5, 3, 3.5, 4];
 
 function defaultTiles() {
@@ -9,7 +9,6 @@ function defaultTiles() {
     offsetX: 0, offsetY: 0, pattern: 'straight', angle: 0, stagger: 'aligned', mirror: false
   };
 }
-
 export const limits = {
   length: [1, 20000], width: [1, 20000], gap: [0, 1000],
   minCut: [0, 20000], minWidth: [0, 20000], minJoint: [0, 20000],
@@ -46,6 +45,7 @@ export function newProject() {
     snap: true,
     material: 'panels',
     wallPriorities: [],
+    planning: normalizePlanning(null, validSettings, 0),
     tileSettings: defaultTiles(),
     settings: {
       length: 1220, width: 193, gap: 10, minCut: 300, minWidth: 50, minJoint: 300,
@@ -80,6 +80,7 @@ export function validateProject(source) {
     id: typeof source.id === 'string' && /^[\da-f-]{36}$/i.test(source.id) ? source.id : crypto.randomUUID(),
     name: source.name.trim() || 'Bez nazwy',
     room: source.room,
+    planning: normalizePlanning(source.planning, validSettings, source.room.length),
     wallPriorities: Array.isArray(source.wallPriorities)
       ? [...new Set(source.wallPriorities.filter(i => Number.isInteger(i) && i >= 0 && i < source.room.length))]
       : [],
@@ -91,24 +92,4 @@ export function validateProject(source) {
     tileSettings: source.tileSettings ? { ...source.tileSettings, mirror: source.tileSettings.mirror === true } : defaultTiles(),
     settings: { ...s, mirror: s.mirror === true }
   };
-}
-
-export function readProjects() {
-  const records = JSON.parse(localStorage.getItem(key) || '[]');
-  if (!Array.isArray(records)) return [];
-  return records.flatMap(record => {
-    try { return [{ ...validateProject(record), saved: record.saved }]; }
-    catch { return []; }
-  });
-}
-
-export function saveProject(project) {
-  const saved = new Date().toISOString();
-  const records = readProjects().filter(record => record.id !== project.id);
-  localStorage.setItem(key, JSON.stringify([{ ...project, saved }, ...records]));
-}
-
-export function deleteProject(id) {
-  const records = readProjects().filter(record => record.id !== id);
-  localStorage.setItem(key, JSON.stringify(records));
 }

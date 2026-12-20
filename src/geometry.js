@@ -108,9 +108,9 @@ function offsetRing(ring, delta) {
   );
 }
 
-export function floorGeometry(room, obstacles, gap) {
+export function floorGeometry(room, obstacles, gap, joints = []) {
   const usable = offsetRing(room, -gap);
-  const blockers = obstacles.flatMap(obstacle => offsetRing(obstacle, gap));
+  const blockers = [...obstacles.flatMap(obstacle => offsetRing(obstacle, gap)), ...joints.map(ring => [ring])];
   const surface = blockers.length && usable.length ? clipping.difference(usable, ...blockers) : usable;
   const net = obstacles.length ? clipping.difference([room], ...obstacles.map(obstacle => [obstacle])) : [[room]];
   return { surface, area: net.reduce((sum, polygon) => sum + polygonArea(polygon), 0) };

@@ -47,6 +47,7 @@
             <g id="slopeLayer"></g>
             <g id="wallLayer"></g>
             <g id="priorityLayer"></g>
+            <g id="planningLayer"></g>
             <g id="dimensionLayer"></g>
             <g id="clearanceLayer"></g>
             <g id="editLayer"></g>
@@ -63,7 +64,7 @@
           </div>
           <div class="scale" id="scale"></div>
           <div class="drawing-tip" id="drawingTip" hidden>
-            <span id="drawingText"></span><button id="finishShape" class="primary">Zakończ</button><button id="cancelShape">Anuluj</button>
+            <span id="drawingText"></span><output id="openingMeasure" hidden></output><button id="finishShape" class="primary">Zakończ</button><button id="cancelShape">Anuluj</button>
           </div>
         </div>
         <div class="canvas-footer">
@@ -133,6 +134,8 @@
         <section class="settings-card" aria-labelledby="optimizerHeading">
           <div class="section-title"><span data-icon="move"></span><h2 id="optimizerHeading">Optymalizacja układu</h2></div>
           <button type="button" id="choosePriorities" aria-pressed="false">Wybierz ważne ściany</button>
+          <button type="button" id="chooseSymmetry" aria-pressed="false">Wskaż ściany do symetrii</button>
+          <p id="symmetryStatus" class="optimizer-note"></p>
           <p id="priorityCount" class="optimizer-note"></p>
           <button type="button" id="optimize" class="primary">Znajdź lepszy układ</button>
           <p id="optimizerStatus" class="optimizer-note" role="status" hidden></p>
@@ -141,6 +144,14 @@
             <button type="button" id="cancelPreview">Wróć do obecnego</button>
             <button type="button" class="primary" id="applyPreview">Zastosuj</button>
           </div>
+        </section>
+        <section class="settings-card">
+          <div class="section-title"><span data-icon="plan"></span><h2>Projekt i montaż</h2></div>
+          <div class="split">
+            <button type="button" id="undo">Cofnij</button><button type="button" id="redo">Ponów</button>
+            <button type="button" id="openPlanning">Narzędzia rzutu</button><button type="button" id="openVariants">Warianty układu</button>
+          </div>
+          <button type="button" id="openInstallation" class="primary">Instrukcja montażu</button>
         </section>
       </aside>
     </div>
@@ -179,11 +190,65 @@
   </dialog>
   <dialog id="projectsDialog">
     <div class="dialog-head"><h2>Zapisane projekty</h2><button class="close" data-close aria-label="Zamknij"><span data-icon="close"></span></button></div>
-    <p>Zapisane projekty są dostępne w tej przeglądarce. Plik JSON możesz otworzyć na innym urządzeniu.</p>
+    <p>Biblioteka jest zapisywana automatycznie w tej przeglądarce. Na innym urządzeniu użyj importu albo kopii zapasowej.</p>
     <div id="projectList"></div>
     <div class="dialog-actions"><button id="newProject">Nowy projekt</button><button class="primary" id="import">Importuj JSON</button></div>
+    <div class="dialog-actions library-actions">
+      <button id="saveAs">Zapisz jako nowy</button>
+      <button id="exportLibrary">Kopia całej biblioteki</button>
+      <button id="persistLibrary">Poproś o trwały zapis</button>
+    </div>
     <input id="importFile" type="file" accept=".json,application/json" hidden>
     <p id="projectError" class="error" role="alert"></p>
+  </dialog>
+  <dialog id="planningDialog">
+    <div class="dialog-head"><h2>Narzędzia rzutu</h2><button class="close" data-close aria-label="Zamknij"><span data-icon="close"></span></button></div>
+    <form id="planToolForm" class="planning-form">
+      <label>Narzędzie<select id="planKind"></select></label>
+      <label id="markNameField">Nazwa<input id="markName" maxlength="80"></label>
+      <div class="split">
+        <label id="markWidthField">Szerokość / długość (mm)<input type="number" id="markWidth" min="1" max="10000" value="900" required></label>
+        <label id="markHeightField">Wysokość (mm)<input type="number" id="markHeight" min="1" max="20000" value="2050" required></label>
+      </div>
+      <p id="planToolHint"></p>
+      <div class="dialog-actions"><button type="submit" value="update" id="updateMark" hidden>Zapisz w miejscu</button><button type="submit" value="draw" class="primary">Wskaż na rzucie</button></div>
+    </form>
+    <form id="startCoordinates" class="rectangle-form">
+      <h3>Punkt startowy ze współrzędnych</h3>
+      <div class="split">
+        <label>X (mm)<input name="x" type="number" min="-100000" max="100000" required></label>
+        <label>Y (mm)<input name="y" type="number" min="-100000" max="100000" required></label>
+      </div>
+      <button>Zastosuj współrzędne</button>
+      <button type="button" id="resetStart">Przywróć domyślny start</button>
+    </form>
+    <div id="planningMarks"></div>
+  </dialog>
+  <dialog id="variantsDialog" class="wide-dialog">
+    <div class="dialog-head"><h2>Warianty układu</h2><button class="close" data-close aria-label="Zamknij"><span data-icon="close"></span></button></div>
+    <form id="variantForm" class="inline-form">
+      <label>Nazwa wariantu<input id="variantName" maxlength="80" required></label>
+      <button class="primary">Zapisz bieżący układ</button>
+    </form>
+    <p>Warianty używają tego samego, aktualnego rzutu pomieszczenia.</p>
+    <div class="table-wrap">
+      <table class="comparison-table">
+        <thead><tr><th>Wariant</th><th>Materiał do zakupu</th><th>Odpad</th><th>Ostrzeżenia</th><th>Działania</th></tr></thead>
+        <tbody id="variantRows"></tbody>
+      </table>
+    </div>
+  </dialog>
+  <dialog id="installationDialog" class="wide-dialog">
+    <div class="dialog-head"><h2>Instrukcja montażu</h2><button class="close" data-close aria-label="Zamknij"><span data-icon="close"></span></button></div>
+    <p id="installationSummary"></p>
+    <p class="installation-note">Numeracja porządkuje elementy rzędami od punktu startowego. Kolejność zatrzaskiwania sprawdź w instrukcji producenta.</p>
+    <div class="inline-form installation-controls">
+      <label>Pokaż<select id="installationFilter"><option value="cuts">Pozostałe docinki</option><option value="remaining">Pozostałe elementy</option><option value="all">Wszystkie elementy</option></select></label>
+      <button type="button" id="printInstallation" class="primary">Drukuj / zapisz PDF</button>
+    </div>
+    <div id="installationPlan"></div>
+    <div id="installationRows"></div>
+    <div id="installationPaging" class="dialog-actions"><button type="button" id="previousCuts">Wstecz</button><output id="cutPage"></output><button type="button" id="nextCuts">Dalej</button></div>
   </dialog>
   <output id="toast" role="status"></output>
   <script type="module" src="/src/app.js"></script>
