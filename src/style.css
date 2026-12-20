@@ -40,7 +40,12 @@ button.link { border: 0; color: var(--blue); background: transparent; padding: 4
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
 }
 .brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 1.035rem; font-weight: 700; letter-spacing: -.025em; }
-.plan-summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 12px; }
+/* Key numbers: their own row under the title, or in the middle of the header on wide screens. */
+.plan-summary { display: flex; flex-wrap: wrap; gap: 6px; order: 3; flex: 1 1 100%; margin: 0; }
+@media (min-width: 1250px) {
+  .plan-summary { order: 0; flex: 0 1 auto; margin: 0 12px; }
+  .canvas-tools { margin-left: 0; }
+}
 .plan-summary span { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .09); color: #e4ebf5; font-size: .8125rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .welcome { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 16px; padding: 10px 12px 10px 16px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
 .welcome p { color: #000; font-size: .9375rem; }
@@ -73,13 +78,28 @@ main { max-width: 1730px; padding: 24px clamp(16px, 3.2vw, 48px) 36px; margin: 0
 .canvas-card { overflow: hidden; border-radius: var(--radius); background: var(--workbench); color: #f6f7fb; }
 .canvas-top {
   min-height: 63px; display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; padding: 8px 15px 8px 18px;
+  flex-wrap: wrap; gap: 8px 10px; padding: 8px 15px 8px 18px;
   border-bottom: 1px solid #333a48; background: #222834;
 }
+.canvas-title h2 { white-space: nowrap; }
+.canvas-tools { margin-left: auto; }
 .canvas-title, .section-title { display: flex; align-items: center; gap: 9px; }
 .canvas-title h2, .section-title h2 { font-size: 1rem; font-weight: 650; letter-spacing: -.02em; }
 .canvas-title > span { color: #9dcaff; }
 .canvas-tools { position: relative; z-index: 1; display: flex; gap: 2px; padding: 3px; background: #1a202a; border: 1px solid #394251; border-radius: 10px; }
+/* Tooltip for any control with data-tip, styled like the toolbar tooltips (replaces the native title bubble). */
+[data-tip] { position: relative; }
+[data-tip]::after {
+  content: attr(data-tip); position: absolute; z-index: 6; right: 0; bottom: calc(100% + 8px);
+  width: max-content; max-width: min(230px, calc(100vw - 54px)); padding: 8px 10px;
+  color: #f0f7ff; background: #1a202a; border: 1px solid #52647c; border-radius: 8px;
+  font-size: .875rem; font-weight: 400; line-height: 1.35; letter-spacing: 0; text-align: left; white-space: normal;
+  visibility: hidden; pointer-events: none;
+}
+[data-tip]:focus-visible::after { visibility: visible; }
+@media (hover: hover) { [data-tip]:hover::after { visibility: visible; } }
+.actions [data-tip]::after, .welcome [data-tip]::after, .project-name[data-tip]::after { top: calc(100% + 8px); bottom: auto; }
+.map-tools [data-tip]::after { top: 50%; bottom: auto; right: calc(100% + 8px); transform: translateY(-50%); }
 .tool-tip {
   position: absolute; top: calc(100% + 6px); right: 0; width: max-content; max-width: min(230px, calc(100vw - 54px));
   padding: 8px 10px; color: #f0f7ff; background: #1a202a; border: 1px solid #52647c;
@@ -291,14 +311,17 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
+@media (max-width: 760px) {
+  .topbar-inner { flex-wrap: wrap; row-gap: 8px; }
+  .actions { flex: 1 1 100%; justify-content: flex-end; }
+}
 @media (max-width: 640px) {
-  .topbar-inner { flex-wrap: wrap; }
   .intro { align-items: start; flex-direction: column; }
   .intro p { font-size: 1rem; }
   main { padding-top: 22px; }
-  .actions { justify-content: flex-end; gap: 1px; }
-  .actions button { padding-inline: 7px; }
-  .actions .primary { padding-inline: 11px; }
+  .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .actions button { justify-content: center; padding-inline: 10px; }
+  .actions button:not(.primary) { border-color: var(--line); background: #fff; }
   .settings { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats > div { padding: 10px; gap: 6px; }
@@ -345,3 +368,43 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
 .mount-check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; margin-top: 5px; }
 .cut-card .mount-check input[type="checkbox"] { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--blue); }
 
+
+/* Plan: let a vertical swipe scroll the page unless the tool needs the drag. */
+#plan[data-mode="inspect"] { touch-action: pan-y; }
+
+/* Phones */
+@media (max-width: 640px) {
+  /* Plan header: title and tools share a row, the summary chips get their own row. */
+  .canvas-top { flex-wrap: wrap; gap: 8px 10px; padding: 10px 12px; }
+  .canvas-title h2 { white-space: nowrap; }
+  .canvas-tools { margin-left: auto; }
+  .plan-summary { order: 3; flex: 1 1 100%; margin: 0; }
+  .plan-summary span { padding: 2px 9px; font-size: .75rem; }
+  .zoom-tools .tool { min-width: 44px; }
+
+  /* Welcome hint: text on top, buttons below. */
+  .welcome { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
+  .welcome-actions { justify-content: space-between; }
+  .welcome-actions #welcomeDraw { flex: 1; }
+
+  /* iOS Safari zooms the page when a field below 16px gets focus. */
+  input, select, textarea { font-size: 16px !important; }
+
+  /* Comfortable touch targets. */
+  button, select, summary { min-height: 44px; }
+  input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
+  .project-name input { min-height: 0; }
+  .snap input, .check-field input { width: 20px; height: 20px; }
+  .snap { min-height: 44px; }
+
+  /* Instruction dialog: zoom buttons in a row so they do not cover the plan. */
+  .map-tools { grid-auto-flow: column; top: auto; bottom: 8px; }
+  .map-tools button { width: 40px; height: 40px; min-height: 0; }
+}
+
+@media (max-width: 640px) {
+  .segmented button, .welcome-actions button, .slope-editor button, .slope-editor input, .mount-locate { min-height: 44px; }
+  .close { width: 44px; min-height: 44px; }
+  #geometry { min-height: 40px; }
+  .site-footer a { display: inline-block; padding: 12px 6px; }
+}

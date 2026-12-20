@@ -234,8 +234,9 @@ function expandWorkspace(expanded) {
   $('.topbar').inert = expanded;
   $('.intro').inert = expanded;
   toggleWorkspace.setAttribute('aria-pressed', String(expanded));
-  toggleWorkspace.title = expanded ? 'Przywróć zwykły widok' : 'Powiększ obszar roboczy';
-  toggleWorkspace.setAttribute('aria-label', toggleWorkspace.title);
+  const workspaceLabel = expanded ? 'Przywróć zwykły widok' : 'Powiększ obszar roboczy';
+  toggleWorkspace.dataset.tip = workspaceLabel;
+  toggleWorkspace.setAttribute('aria-label', workspaceLabel);
   toggleWorkspace.querySelector('[data-icon="expand"]').hidden = expanded;
   toggleWorkspace.querySelector('[data-icon="collapse"]').hidden = !expanded;
   toggleSidebar.hidden = !expanded;

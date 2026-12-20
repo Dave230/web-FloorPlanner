@@ -12,7 +12,7 @@
       <div class="brand"><span class="brand-mark" data-icon="floor" aria-hidden="true"></span>Floor Planner</div>
       <div class="actions">
         <button id="openProjects"><span data-icon="folder"></span> Projekty</button>
-        <button id="share" title="Skopiuj link z całym projektem"><span data-icon="link"></span> Udostępnij</button>
+        <button id="share" data-tip="Skopiuj link z całym projektem"><span data-icon="link"></span> Udostępnij</button>
         <button id="export"><span data-icon="export"></span> Eksportuj</button>
         <button id="save" class="primary"><span data-icon="save"></span> Zapisz projekt</button>
       </div>
@@ -21,13 +21,13 @@
   <main>
     <div class="intro">
       <p>Zaplanuj układ paneli i sprawdź docinki przed montażem.</p>
-      <label class="project-name"><span data-icon="file"></span><input id="projectName" maxlength="80" aria-label="Nazwa projektu" title="Nazwa projektu"><span data-icon="edit"></span></label>
+      <label class="project-name" data-tip="Nazwa projektu"><span data-icon="file"></span><input id="projectName" maxlength="80" aria-label="Nazwa projektu"><span data-icon="edit"></span></label>
     </div>
     <aside id="welcome" class="welcome" hidden>
       <p id="welcomeText"></p>
       <div class="welcome-actions">
         <button type="button" id="welcomeDraw">Narysuj własny rzut</button>
-        <button type="button" id="welcomeClose" aria-label="Ukryj podpowiedź" title="Ukryj podpowiedź"><span data-icon="close"></span></button>
+        <button type="button" id="welcomeClose" aria-label="Ukryj podpowiedź" data-tip="Ukryj podpowiedź"><span data-icon="close"></span></button>
       </div>
     </aside>
     <div class="workspace" id="workspace">
@@ -40,7 +40,7 @@
             <button type="button" class="tool" data-mode="pan" aria-label="Przesuń widok" aria-describedby="panTip"><span data-icon="hand"></span><span class="tool-tip" id="panTip" role="tooltip">Przeciągnij widok bez zmiany układu.</span></button>
             <button type="button" class="tool" data-mode="move" aria-label="Przesuń układ paneli" aria-describedby="moveTip"><span data-icon="move"></span><span class="tool-tip" id="moveTip" role="tooltip">Przesuń wzór względem ścian i przelicz docinki.</span></button>
             <button type="button" class="tool" data-mode="edit" aria-label="Przesuń wierzchołek obrysu" aria-describedby="editTip"><span data-icon="nodes"></span><span class="tool-tip" id="editTip" role="tooltip">Edytuj narożniki, ściany, skosy i przeszkody.</span></button>
-            <button type="button" class="tool" id="toggleSidebar" title="Panel boczny" aria-label="Panel boczny" aria-controls="settingsSidebar" hidden><span data-icon="sidebar"></span></button>
+            <button type="button" class="tool" id="toggleSidebar" data-tip="Panel boczny" aria-label="Panel boczny" aria-controls="settingsSidebar" hidden><span data-icon="sidebar"></span></button>
           </div>
         </div>
         <div class="drawing">
@@ -64,10 +64,10 @@
           </svg>
           <div id="planMenu" class="plan-menu" hidden><button id="planAction" type="button"></button></div>
           <div id="zoomTools" class="zoom-tools">
-            <button id="zoomOut" class="tool" aria-label="Oddal" title="Oddal"><span data-icon="minus"></span></button>
-            <button id="fit" class="tool" aria-label="Dopasuj widok" title="Dopasuj rzut do widoku"><span data-icon="fit"></span></button>
-            <button id="zoomIn" class="tool" aria-label="Przybliż" title="Przybliż"><span data-icon="plus"></span></button>
-            <button id="toggleWorkspace" class="tool" aria-label="Powiększ obszar roboczy" title="Powiększ obszar roboczy" aria-pressed="false">
+            <button id="zoomOut" class="tool" aria-label="Oddal" data-tip="Oddal"><span data-icon="minus"></span></button>
+            <button id="fit" class="tool" aria-label="Dopasuj widok" data-tip="Dopasuj rzut do widoku"><span data-icon="fit"></span></button>
+            <button id="zoomIn" class="tool" aria-label="Przybliż" data-tip="Przybliż"><span data-icon="plus"></span></button>
+            <button id="toggleWorkspace" class="tool" aria-label="Powiększ obszar roboczy" data-tip="Powiększ obszar roboczy" aria-pressed="false">
               <span data-icon="expand"></span><span data-icon="collapse" hidden></span>
             </button>
           </div>
@@ -266,9 +266,9 @@
     <div class="plan-wrap">
       <div id="installationPlan"></div>
       <div class="map-tools" role="group" aria-label="Lupa rzutu">
-        <button type="button" id="mapZoomIn" aria-label="Powiększ" title="Powiększ"><span data-icon="plus"></span></button>
-        <button type="button" id="mapZoomOut" aria-label="Pomniejsz" title="Pomniejsz"><span data-icon="minus"></span></button>
-        <button type="button" id="mapReset" aria-label="Cały rzut" title="Cały rzut"><span data-icon="fit"></span></button>
+        <button type="button" id="mapZoomIn" aria-label="Powiększ" data-tip="Powiększ"><span data-icon="plus"></span></button>
+        <button type="button" id="mapZoomOut" aria-label="Pomniejsz" data-tip="Pomniejsz"><span data-icon="minus"></span></button>
+        <button type="button" id="mapReset" aria-label="Cały rzut" data-tip="Cały rzut"><span data-icon="fit"></span></button>
       </div>
     </div>
     <p class="map-hint">Lupa: kółko myszy lub przyciski +/−. Przeciągnij, aby przesunąć. Dwuklik pokazuje cały rzut.</p>
