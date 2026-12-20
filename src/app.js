@@ -425,7 +425,6 @@ function syncInputs() {
   svg.classList.toggle('has-tiles', tiles);
   for (const [mode, label] of [['inspect', tiles ? 'Wskaż płytkę' : 'Wskaż panel'], ['move', tiles ? 'Przesuń układ płytek' : 'Przesuń układ paneli']]) {
     const tool = document.querySelector('.tool[data-mode="' + mode + '"]');
-    tool.title = label;
     tool.setAttribute('aria-label', label);
   }
   document.querySelectorAll('[data-material]').forEach(button => {

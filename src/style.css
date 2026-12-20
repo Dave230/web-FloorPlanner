@@ -71,7 +71,14 @@ h1 { font-size: clamp(2.15rem, 3.4vw, 3rem); line-height: 1.08; font-weight: 650
 .canvas-title, .section-title { display: flex; align-items: center; gap: 9px; }
 .canvas-title h2, .section-title h2 { font-size: 1rem; font-weight: 650; letter-spacing: -.02em; }
 .canvas-title > span { color: #9dcaff; }
-.canvas-tools { display: flex; gap: 2px; padding: 3px; background: #1a202a; border: 1px solid #394251; border-radius: 10px; }
+.canvas-tools { position: relative; z-index: 1; display: flex; gap: 2px; padding: 3px; background: #1a202a; border: 1px solid #394251; border-radius: 10px; }
+.tool-tip {
+  position: absolute; top: calc(100% + 6px); right: 0; width: max-content; max-width: min(230px, calc(100vw - 54px));
+  padding: 8px 10px; color: #f0f7ff; background: #1a202a; border: 1px solid #52647c;
+  border-radius: 8px; visibility: hidden; pointer-events: none; text-align: left; font-weight: 400;
+}
+.canvas-tools .tool:focus-visible .tool-tip { visibility: visible; }
+@media (hover: hover) { .canvas-tools .tool:hover .tool-tip { visibility: visible; } }
 .tool { min-height: 34px; min-width: 38px; padding: 5px; background: transparent; border-color: transparent; color: #dae0ea; }
 .tool:hover { background: #323c4d; }
 .tool.active { background: #293d59; color: #a6d1ff; border-color: #466990; }
@@ -260,7 +267,11 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
 #toast { display: none; position: fixed; z-index: 3; inset: auto 16px 16px auto; max-width: min(90vw, 450px); background: #222834; color: #fff; padding: 10px 15px; border-radius: 8px; font-size: .875rem; }
 #toast.visible { display: block; }
 
-@media (min-width: 960px) { #plan { min-height: 466px; } }
+@media (min-width: 931px) {
+  .workspace:not(.is-large) .canvas-card { align-self: stretch; display: flex; flex-direction: column; }
+  .workspace:not(.is-large) .drawing { flex: 1 0 clamp(466px, 46vh, 550px); }
+  .workspace:not(.is-large) #plan { position: absolute; inset: 0; height: 100%; }
+}
 @media (max-width: 930px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }

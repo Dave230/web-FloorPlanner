@@ -27,10 +27,10 @@
         <div class="canvas-top">
           <div class="canvas-title"><span data-icon="plan"></span><h2 id="planHeading">Rzut podłogi</h2></div>
           <div class="canvas-tools" aria-label="Narzędzia rzutu">
-            <button type="button" class="tool active" data-mode="inspect" title="Wskaż panel" aria-label="Wskaż panel"><span data-icon="cursor"></span></button>
-            <button type="button" class="tool" data-mode="pan" title="Przesuń widok" aria-label="Przesuń widok"><span data-icon="hand"></span></button>
-            <button type="button" class="tool" data-mode="move" title="Przesuń układ paneli" aria-label="Przesuń układ paneli"><span data-icon="move"></span></button>
-            <button type="button" class="tool" data-mode="edit" title="Przesuń wierzchołek obrysu" aria-label="Przesuń wierzchołek obrysu"><span data-icon="nodes"></span></button>
+            <button type="button" class="tool active" data-mode="inspect" aria-label="Wskaż panel" aria-describedby="inspectTip"><span data-icon="cursor"></span><span class="tool-tip" id="inspectTip" role="tooltip">Sprawdź wymiary, numer rzędu i ostrzeżenia.</span></button>
+            <button type="button" class="tool" data-mode="pan" aria-label="Przesuń widok" aria-describedby="panTip"><span data-icon="hand"></span><span class="tool-tip" id="panTip" role="tooltip">Przeciągnij widok bez zmiany układu.</span></button>
+            <button type="button" class="tool" data-mode="move" aria-label="Przesuń układ paneli" aria-describedby="moveTip"><span data-icon="move"></span><span class="tool-tip" id="moveTip" role="tooltip">Przesuń wzór względem ścian i przelicz docinki.</span></button>
+            <button type="button" class="tool" data-mode="edit" aria-label="Przesuń wierzchołek obrysu" aria-describedby="editTip"><span data-icon="nodes"></span><span class="tool-tip" id="editTip" role="tooltip">Edytuj narożniki, ściany, skosy i przeszkody.</span></button>
             <button type="button" class="tool" id="toggleSidebar" title="Panel boczny" aria-label="Panel boczny" aria-controls="settingsSidebar" hidden><span data-icon="sidebar"></span></button>
           </div>
         </div>
