@@ -7,6 +7,7 @@ import { showIcons } from './icons.js';
 import { currentVariant, furniture, objectLabels, projectJoints, validPoint, variantLayout } from './planning.js';
 import { createInstallation } from './installation.js';
 import { createShareLink, hasShareLink, readShareLink } from './share.js';
+import { createGuide } from './guide.js';
 
 const $ = selector => document.querySelector(selector);
 const svg = $('#plan');
@@ -226,6 +227,9 @@ $('#applyPreview').addEventListener('click', () => {
 function showSidebar(visible) {
   workspace.classList.toggle('sidebar-closed', !visible);
   toggleSidebar.setAttribute('aria-expanded', String(visible));
+  const label = visible ? 'Ukryj panel z ustawieniami' : 'Pokaż panel z ustawieniami';
+  toggleSidebar.dataset.tip = label;
+  toggleSidebar.setAttribute('aria-label', label);
 }
 
 function expandWorkspace(expanded) {
@@ -1458,8 +1462,21 @@ view.fit(project.room);
 render();
 setMode('inspect');
 historyButtons();
+// First visit: the guide opens once (unless a shared link was opened); the example hint follows it.
+const guideKey = 'planer-podlogi:guide-seen';
+const guideSeen = () => { try { return Boolean(localStorage.getItem(guideKey)); } catch { return true; } };
+let firstRun = false;
+const guide = createGuide(() => {
+  try { localStorage.setItem(guideKey, '1'); } catch { /* ignore */ }
+  if (firstRun) { firstRun = false; showWelcome(); }
+});
+$('#openGuide').addEventListener('click', () => guide.open());
+const sharedStart = hasShareLink(location.hash);
 openSharedLink().then(opened => opened || lastProject().then(last => {
-  if (!last) return showWelcome();
+  if (!last) { firstRun = true; return; }
   // "Poddasze" was the old automatic project name; show it as the current default.
   if (savedRevision === 0 && !dirty) return loadProject(last.name === 'Poddasze' ? { ...last, name: 'Pokój' } : last);
-})).catch(() => toast('Biblioteka lokalna niedostępna. Możesz nadal eksportować projekty.'));
+})).catch(() => toast('Biblioteka lokalna niedostępna. Możesz nadal eksportować projekty.')).finally(() => {
+  if (!sharedStart && !guideSeen()) guide.open();
+  else if (firstRun) { firstRun = false; showWelcome(); }
+});

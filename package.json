@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "guide:videos": "node scripts/make-guide-videos.mjs"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
@@ -15,6 +16,7 @@
     "polygon-clipping": "0.15.7"
   },
   "devDependencies": {
+    "puppeteer-core": "^26.3.0",
     "vite": "^7.3.0"
   }
 }

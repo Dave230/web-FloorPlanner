@@ -14,6 +14,10 @@ Repozytorium: [github.com/Dave230/web-FloorPlanner](https://github.com/Dave230/w
 - **Udostępnianie:** przycisk „Udostępnij” kopiuje link z całym projektem w adresie. Dane nie trafiają na żaden serwer.
 - **Biblioteka projektów:** automatyczny zapis w przeglądarce (IndexedDB), warianty układu do porównania, import i eksport do JSON.
 
+## Jak używać
+
+Przy pierwszej wizycie otwiera się okno „Jak używać” z pięcioma krokami: pomieszczenie, panele i układ, optymalizacja, projekt i montaż oraz instrukcja montażu. Każdy krok ma krótką animację (WebM) pokazującą, co kliknąć. Okno otworzysz ponownie przyciskiem „Jak używać” w górnym menu. Strzałki na klawiaturze zmieniają krok, a Esc zamyka okno.
+
 ## Szybki start
 
 1. Wybierz szablon rzutu albo kliknij „Rysuj obrys” i wskaż narożniki.
@@ -68,6 +72,18 @@ npm run dev
 
 Adres podglądu pojawi się w terminalu. `npm run build` tworzy gotową wersję w katalogu `dist`, a `npm run preview` pozwala ją sprawdzić lokalnie.
 
+## Animacje w oknie „Jak używać”
+
+Filmy `public/guide/step-N.webm` (z plakatami `step-N.jpg`) są nagrywane skryptem z prawdziwej aplikacji: headless Chrome lub Edge klika po zbudowanej stronie, a `MediaRecorder` składa klatki do WebM (bez ffmpeg). Po zmianie wyglądu aplikacji nagraj je ponownie:
+
+```sh
+npm run build
+npm run guide:videos          # wszystkie kroki (około 2–3 minut na krok)
+npm run guide:videos -- 3     # tylko krok 3
+```
+
+Skrypt szuka Edge lub Chrome w typowych miejscach. Własną ścieżkę podaj w zmiennej `CHROME_PATH`. Scenariusze są w `scripts/make-guide-videos.mjs`. Po nagraniu zbuduj aplikację jeszcze raz, żeby nowe pliki trafiły do `dist`.
+
 ## Struktura
 
 | Plik | Zawartość |
@@ -80,6 +96,7 @@ Adres podglądu pojawi się w terminalu. `npm run build` tworzy gotową wersję 
 | `src/installation.js`, `src/mounting.js` | okno instrukcji montażu, numeracja, rysunki docinków |
 | `src/pdf.js`, `src/exports.js`, `src/share.js` | PDF, CSV i SVG, link do udostępnienia |
 | `src/library.js` | zapis projektów w IndexedDB |
+| `src/guide.js`, `public/guide/`, `scripts/` | okno „Jak używać”, jego animacje i skrypt, który je nagrywa |
 | `src/fonts/` | czcionka Roboto do PDF (licencja SIL OFL w `OFL.txt`) |
 
 Zależności: `polygon-clipping` i `clipper-lib` (operacje na wielokątach), `pdf-lib` z `@pdf-lib/fontkit` (PDF), `vite` (build).

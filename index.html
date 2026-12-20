@@ -11,6 +11,7 @@
     <div class="topbar-inner">
       <div class="brand"><span class="brand-mark" data-icon="floor" aria-hidden="true"></span>Floor Planner</div>
       <div class="actions">
+        <button id="openGuide" data-tip="Krótka instrukcja obsługi aplikacji"><span data-icon="info"></span> Jak używać</button>
         <button id="openProjects"><span data-icon="folder"></span> Projekty</button>
         <button id="share" data-tip="Skopiuj link z całym projektem"><span data-icon="link"></span> Udostępnij</button>
         <button id="export"><span data-icon="export"></span> Eksportuj</button>
@@ -40,7 +41,7 @@
             <button type="button" class="tool" data-mode="pan" aria-label="Przesuń widok" aria-describedby="panTip"><span data-icon="hand"></span><span class="tool-tip" id="panTip" role="tooltip">Przeciągnij widok bez zmiany układu.</span></button>
             <button type="button" class="tool" data-mode="move" aria-label="Przesuń układ paneli" aria-describedby="moveTip"><span data-icon="move"></span><span class="tool-tip" id="moveTip" role="tooltip">Przesuń wzór względem ścian i przelicz docinki.</span></button>
             <button type="button" class="tool" data-mode="edit" aria-label="Przesuń wierzchołek obrysu" aria-describedby="editTip"><span data-icon="nodes"></span><span class="tool-tip" id="editTip" role="tooltip">Edytuj narożniki, ściany, skosy i przeszkody.</span></button>
-            <button type="button" class="tool" id="toggleSidebar" data-tip="Panel boczny" aria-label="Panel boczny" aria-controls="settingsSidebar" hidden><span data-icon="sidebar"></span></button>
+            <button type="button" class="tool" id="toggleSidebar" data-tip="Ukryj panel z ustawieniami" aria-label="Ukryj panel z ustawieniami" aria-controls="settingsSidebar" hidden><span data-icon="sidebar"></span></button>
           </div>
         </div>
         <div class="drawing">
@@ -201,6 +202,19 @@
     </form>
     <p id="geometryError" class="error" role="alert"></p>
     <div class="dialog-actions"><button data-close>Anuluj</button><button id="applyGeometry" class="primary">Zastosuj</button></div>
+  </dialog>
+  <dialog id="guideDialog" class="guide-dialog" aria-labelledby="guideTitle">
+    <div class="dialog-head"><h2 id="guideTitle">Jak używać Floor Plannera</h2><button class="close" data-close aria-label="Zamknij"><span data-icon="close"></span></button></div>
+    <nav id="guideNav" class="guide-nav" aria-label="Kroki instrukcji"></nav>
+    <div id="guideStage" class="guide-stage" aria-live="polite"></div>
+    <div class="guide-footer">
+      <p>To okno otworzysz ponownie przyciskiem „Jak używać” w górnym menu.</p>
+      <div class="guide-buttons">
+        <button type="button" id="guideSkip" class="link">Pomiń</button>
+        <button type="button" id="guidePrev">Wstecz</button>
+        <button type="button" id="guideNext" class="primary">Dalej</button>
+      </div>
+    </div>
   </dialog>
   <dialog id="projectsDialog">
     <div class="dialog-head"><h2>Zapisane projekty</h2><button class="close" data-close aria-label="Zamknij"><span data-icon="close"></span></button></div>

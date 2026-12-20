@@ -86,6 +86,21 @@ export function createPlanView(svg) {
     layer('planning').replaceChildren(overlay);
   }
 
+  // "Skos 1", "Skos 2"... in the middle of each slope; the numbering matches the slope editor.
+  function drawSlopeLabels() {
+    const group = layer('slope').querySelector('.slope-labels');
+    if (!group || !project) return;
+    group.replaceChildren(...project.slopes.map((ring, i) => {
+      const { left, top, right, bottom } = bounds(ring);
+      const label = node('text', {
+        x: (left + right) / 2, y: (top + bottom) / 2, 'font-size': 12 * unit, 'stroke-width': 3 * unit,
+        'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'planning-label slope-label'
+      });
+      label.textContent = 'Skos ' + (i + 1);
+      return label;
+    }));
+  }
+
   function drawSlopeSelection() {
     const overlay = layer('slopeEdit');
     if (!selectedSlope) { overlay.replaceChildren(); return; }
@@ -145,6 +160,7 @@ export function createPlanView(svg) {
     scale.textContent = rounded(bar) + ' mm';
     drawDimensions();
     drawSlopeSelection();
+    drawSlopeLabels();
     drawPlanning();
   }
 
@@ -203,7 +219,8 @@ export function createPlanView(svg) {
       clip.append(node('path', { d: room }));
       const slopes = node('g', { 'clip-path': 'url(#roomClip)' });
       project.slopes.forEach((ring, i) => slopes.append(node('path', { d: pathFor([ring]), class: 'slope-shape', 'data-slope': i })));
-      layer('slope').replaceChildren(clip, slopes);
+      layer('slope').replaceChildren(clip, slopes, node('g', { class: 'slope-labels' }));
+      drawSlopeLabels();
       const obstaclePaths = project.obstacles.map((ring, i) => node('path', { d: pathFor([ring]), class: 'obstacle-shape', 'data-obstacle': i }));
       layer('wall').replaceChildren(...walls, ...obstaclePaths);
       drawDimensions();

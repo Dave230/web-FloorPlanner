@@ -49,7 +49,9 @@ export function currentVariant(project) {
 export function jointPolygon(mark) {
   const [[ax, ay], [bx, by]] = mark.points;
   const length = Math.hypot(bx - ax, by - ay);
-  const ox = (ay - by) / length * mark.width / 2, oy = (bx - ax) / length * mark.width / 2;
+  // A joint profile is `width` thick. Furniture runs `width` long (the two points) and `height` deep.
+  const thickness = furniture.includes(mark.type) && mark.height > 0 ? mark.height : mark.width;
+  const ox = (ay - by) / length * thickness / 2, oy = (bx - ax) / length * thickness / 2;
   return [[ax + ox, ay + oy], [bx + ox, by + oy], [bx - ox, by - oy], [ax - ox, ay - oy]];
 }
 
