@@ -6,7 +6,7 @@ export const groutSizes = [1, 1.5, 2, 2.5, 3, 3.5, 4];
 function defaultTiles() {
   return {
     length: 600, width: 600, gap: 5, grout: 2, minCut: 100, minWidth: 100, minJoint: 0,
-    offsetX: 0, offsetY: 0, pattern: 'straight', angle: 0, stagger: 'aligned', mirror: false
+    offsetX: 0, offsetY: 0, pattern: 'straight', angle: 0, stagger: 'aligned', mirror: false, cutAngle: 45
   };
 }
 export const limits = {
@@ -40,7 +40,7 @@ export function newProject() {
   return {
     version: 1,
     id: crypto.randomUUID(),
-    name: 'Poddasze',
+    name: 'Pokój',
     ...templateGeometry('pillar'),
     snap: true,
     material: 'panels',
@@ -48,19 +48,24 @@ export function newProject() {
     planning: normalizePlanning(null, validSettings, 0),
     tileSettings: defaultTiles(),
     settings: {
-      length: 1220, width: 193, gap: 10, minCut: 300, minWidth: 50, minJoint: 300,
-      offsetX: 0, offsetY: 0, pattern: 'straight', angle: 0, stagger: 'half', mirror: false
+      length: 630, width: 126, gap: 12, minCut: 300, minWidth: 50, minJoint: 300,
+      offsetX: 0, offsetY: 0, pattern: 'herringbone', angle: 90, stagger: 'half', mirror: true, cutAngle: 45
     }
   };
 }
 
+export const patternLabels = { straight: 'Prosty', herringbone: 'Jodełka', chevron: 'Chevron', basket: 'Koszyk' };
+
 export function angles(pattern) {
-  return pattern === 'herringbone' ? [45, 90] : [0, 90, 45];
+  if (pattern === 'herringbone') return [45, 90];
+  if (pattern === 'chevron') return [0, 90];
+  return [0, 90, 45];
 }
 
 function validSettings(settings, tiles = false) {
-  return settings && ['straight', 'herringbone'].includes(settings.pattern)
+  return settings && Object.hasOwn(patternLabels, settings.pattern)
     && angles(settings.pattern).includes(settings.angle)
+    && (settings.cutAngle === undefined || [45, 60].includes(settings.cutAngle))
     && (tiles ? ['aligned', 'half', 'third'] : ['waste', 'half', 'third']).includes(settings.stagger)
     && (!tiles || groutSizes.includes(settings.grout))
     && Object.entries(limits).every(([name, [min, max]]) => Number.isInteger(settings[name]) && settings[name] >= min && settings[name] <= max);
@@ -73,7 +78,7 @@ export function validateProject(source) {
       || !source.obstacles.every(validRing) || !validSettings(s)
       || (source.slopes !== undefined && (!Array.isArray(source.slopes) || source.slopes.length > 50 || !source.slopes.every(validRing)))
       || (source.tileSettings !== undefined && !validSettings(source.tileSettings, true))) {
-    throw new Error('Plik nie zawiera prawidłowego projektu Planera paneli.');
+    throw new Error('Plik nie zawiera prawidłowego projektu Planera podłogi.');
   }
   return {
     version: 1,
@@ -89,7 +94,9 @@ export function validateProject(source) {
     template: ['rectangle', 'l', 'pillar', 'attic'].includes(source.template) ? source.template : 'custom',
     snap: source.snap !== false,
     material: source.material === 'tiles' ? 'tiles' : 'panels',
-    tileSettings: source.tileSettings ? { ...source.tileSettings, mirror: source.tileSettings.mirror === true } : defaultTiles(),
-    settings: { ...s, mirror: s.mirror === true }
+    tileSettings: source.tileSettings
+      ? { ...source.tileSettings, mirror: source.tileSettings.mirror === true, cutAngle: source.tileSettings.cutAngle === 60 ? 60 : 45 }
+      : defaultTiles(),
+    settings: { ...s, mirror: s.mirror === true, cutAngle: s.cutAngle === 60 ? 60 : 45 }
   };
 }

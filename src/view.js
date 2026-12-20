@@ -6,6 +6,7 @@ const wood = ['#d3aa7c', '#dabb95', '#cda278', '#e3c39c', '#d4b28b', '#d1a878', 
 const ceramic = ['#d3cdc4', '#d9d4cd', '#cdc6bb', '#d2ccc3', '#d7d1c9', '#cbc3b8', '#d1cac0', '#dbd6cf', '#ccc5ba'];
 const integers = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 });
 const decimal = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 1 });
+const WALL_THICKNESS = 100; // mm (10 cm)
 export const rounded = number => integers.format(number);
 export const measured = number => decimal.format(number);
 
@@ -13,6 +14,16 @@ function node(tag, attributes = {}) {
   const element = document.createElementNS(svgNS, tag);
   for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
   return element;
+}
+
+// Clip region covering everything outside the room, so a stroke centred on a wall edge shows only its outer half.
+function outsideClip(id, room) {
+  const { left, top, right, bottom } = bounds(room);
+  const margin = WALL_THICKNESS * 4;
+  const frame = 'M' + [left - margin, top - margin] + 'H' + (right + margin) + 'V' + (bottom + margin) + 'H' + (left - margin) + 'Z';
+  const clip = node('clipPath', { id });
+  clip.append(node('path', { d: frame + pathFor([room]), 'clip-rule': 'evenodd' }));
+  return clip;
 }
 
 function pathFor(rings) {
@@ -146,9 +157,14 @@ export function createPlanView(svg) {
       drawPlanning();
     },
     drawPriorities(room, priorities) {
-      layer('priority').replaceChildren(...priorities.map(i => node('path', {
-        d: 'M' + room[i] + 'L' + room[(i + 1) % room.length], class: 'priority-edge'
-      })));
+      // Highlight covers the full wall thickness, outside the floor outline (same area as the wall body).
+      layer('priority').replaceChildren(
+        outsideClip('priorityOutsideClip', room),
+        ...priorities.map(i => node('path', {
+          d: 'M' + room[i] + 'L' + room[(i + 1) % room.length], class: 'priority-edge',
+          'stroke-width': WALL_THICKNESS * 2, 'clip-path': 'url(#priorityOutsideClip)'
+        }))
+      );
     },
     selectSlope(ring) {
       selectedSlope = ring;
@@ -175,7 +191,14 @@ export function createPlanView(svg) {
       project = nextProject;
       const room = pathFor([project.room]);
       layer('room').replaceChildren(node('path', { d: room, class: 'subfloor' }));
-      const walls = [node('path', { d: room, class: 'wall-outline' })];
+      // Walls are WALL_THICKNESS thick and sit outside the floor outline, so the floor area stays unchanged.
+      const walls = [
+        outsideClip('wallOutsideClip', project.room),
+        node('path', {
+          d: room, class: 'wall-body', 'stroke-width': WALL_THICKNESS * 2, 'clip-path': 'url(#wallOutsideClip)'
+        }),
+        node('path', { d: room, class: 'wall-outline' })
+      ];
       const clip = node('clipPath', { id: 'roomClip' });
       clip.append(node('path', { d: room }));
       const slopes = node('g', { 'clip-path': 'url(#roomClip)' });

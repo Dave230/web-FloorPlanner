@@ -144,6 +144,41 @@ function piecesInTile(surface, tile, settings) {
   });
 }
 
+// Extent of a ring along a plank axis (unit vector) and across it.
+function extentAlong(points, axis) {
+  let minAlong = Infinity, maxAlong = -Infinity, minAcross = Infinity, maxAcross = -Infinity;
+  for (const [x, y] of points) {
+    const along = x * axis[0] + y * axis[1], across = -x * axis[1] + y * axis[0];
+    minAlong = Math.min(minAlong, along); maxAlong = Math.max(maxAlong, along);
+    minAcross = Math.min(minAcross, across); maxAcross = Math.max(maxAcross, across);
+  }
+  return { length: maxAlong - minAlong, width: maxAcross - minAcross };
+}
+
+// A tile whose ends are cut at an angle (chevron): the tile is a parallelogram given by `ring`,
+// `axis` is the unit vector along its long edges.
+function piecesInSlantedTile(surface, tile, settings) {
+  const { ring, axis, row, shade } = tile;
+  const grout = settings.grout ?? 0;
+  const shape = grout ? offsetRing(ring, -grout / 2)[0]?.[0] : ring;
+  if (!shape) return [];
+  const nominalLength = settings.length - grout, nominalWidth = settings.width - grout;
+  const overhang = extentAlong(shape, axis).length - nominalLength;
+  const fullArea = Math.abs(signedArea(shape));
+  const slanted = { ...tile, shape, nominalLength, nominalWidth };
+  return clipping.intersection(surface, [shape]).flatMap(polygon => {
+    const area = polygonArea(polygon);
+    if (area < epsilon) return [];
+    const extent = extentAlong(polygon[0], axis);
+    const cutLength = extent.length - overhang, cutWidth = extent.width;
+    const cut = area < fullArea - 0.01;
+    const reasons = [];
+    if (cut && cutLength < settings.minCut - epsilon) reasons.push('za krótka docinka');
+    if (cut && cutWidth < settings.minWidth - epsilon) reasons.push('za wąska docinka');
+    return [{ polygon, box: bounds(polygon[0]), tile: slanted, row, shade, area, length: cutLength, width: cutWidth, cut, reasons }];
+  });
+}
+
 function rowTiles(surface, box, y, start, row, settings) {
   const { length, width } = settings;
   const first = Math.floor((box.left - start) / length);
@@ -272,6 +307,77 @@ function herringboneLayout(surface, box, settings, origin) {
   return { pieces, reused: 0 };
 }
 
+// Chevron: two mirrored parallelogram planks meet along a vertical spine, forming a V; V-shaped spines
+// repeat every 2 * run, and the planks stack along each spine every `step`.
+function chevronLayout(surface, box, settings, origin) {
+  const { length, width } = settings;
+  const theta = (settings.cutAngle ?? 45) * Math.PI / 180;
+  const sin = Math.sin(theta), cos = Math.cos(theta);
+  const run = length * sin, rise = length * cos, step = width / sin;
+  const minSpine = Math.floor((box.left - origin[0]) / (2 * run)) - 1;
+  const maxSpine = Math.ceil((box.right - origin[0]) / (2 * run)) + 1;
+  const minStack = Math.floor((box.top - origin[1] - rise - step) / step);
+  const maxStack = Math.ceil((box.bottom - origin[1]) / step);
+  if ((maxSpine - minSpine + 1) * 2 * (maxStack - minStack + 1) > maxCandidates) return null;
+  const pieces = [];
+  for (let spine = minSpine; spine <= maxSpine; spine++) {
+    const x = origin[0] + spine * 2 * run;
+    for (const side of [-1, 1]) {
+      const far = x + side * run;
+      if (Math.max(x, far) < box.left || Math.min(x, far) > box.right) continue;
+      const lane = spine * 2 + (side > 0 ? 1 : 0);
+      for (let stack = minStack; stack <= maxStack; stack++) {
+        const y = origin[1] + stack * step;
+        if (y + rise + step < box.top || y > box.bottom) continue;
+        const ring = [[x, y], [far, y + rise], [far, y + rise + step], [x, y + step]];
+        pieces.push(...piecesInSlantedTile(surface, { ring, axis: [side * sin, cos], row: lane, shade: mod(stack * 3 + lane * 4, 9) }, settings));
+      }
+    }
+  }
+  const firstRow = pieces.reduce((min, piece) => Math.min(min, piece.row), Infinity);
+  pieces.forEach(piece => { piece.row -= firstRow - 1; });
+  return { pieces, reused: 0 };
+}
+
+// Basket weave: square blocks of k planks, alternately laid horizontally and vertically.
+function basketLayout(surface, box, settings, origin) {
+  const { length: side, width } = settings;
+  const count = Math.round(side / width);
+  const minI = Math.floor((box.left - origin[0]) / side), maxI = Math.ceil((box.right - origin[0]) / side);
+  const minJ = Math.floor((box.top - origin[1]) / side), maxJ = Math.ceil((box.bottom - origin[1]) / side);
+  if ((maxI - minI + 1) * (maxJ - minJ + 1) * count > maxCandidates) return null;
+  const pieces = [];
+  for (let j = minJ; j < maxJ; j++) {
+    for (let i = minI; i < maxI; i++) {
+      const bx = origin[0] + i * side, by = origin[1] + j * side;
+      const horizontal = mod(i + j, 2) === 0;
+      for (let m = 0; m < count; m++) {
+        const tile = horizontal
+          ? { x: bx, y: by + m * width, length: side, width, row: j - minJ + 1, shade: mod(i * 3 + j * 5 + m * 2, 9) }
+          : { x: bx + m * width, y: by, length: side, width, vertical: true, row: j - minJ + 1, shade: mod(i * 3 + j * 5 + m * 2, 9) };
+        pieces.push(...piecesInTile(surface, tile, settings));
+      }
+    }
+  }
+  return { pieces, reused: 0 };
+}
+
+// Translation vectors that map the pattern onto itself, used to search layout offsets.
+export function patternLattice(settings) {
+  const grout = settings.grout ?? 0;
+  const length = settings.length + grout, width = settings.width + grout;
+  if (settings.pattern === 'herringbone') {
+    return { a: [length, -length], b: [width, width], angle: settings.angle === 90 ? 0 : settings.angle };
+  }
+  if (settings.pattern === 'chevron') {
+    const theta = (settings.cutAngle ?? 45) * Math.PI / 180;
+    return { a: [2 * length * Math.sin(theta), 0], b: [0, width / Math.sin(theta)], angle: settings.angle };
+  }
+  if (settings.pattern === 'basket') return { a: [length, length], b: [length, -length], angle: settings.angle };
+  const rowCycle = settings.stagger === 'third' ? 3 : settings.stagger === 'aligned' ? 1 : 2;
+  return { a: [length, 0], b: [0, width * rowCycle], angle: settings.angle };
+}
+
 export function planLayout(surface, settings, anchor = [0, 0]) {
   const { length, width, pattern, angle, offsetX, offsetY, grout = 0 } = settings;
   const kind = grout ? 'płytki' : 'panele';
@@ -279,6 +385,16 @@ export function planLayout(surface, settings, anchor = [0, 0]) {
   if (!surface.length) return { ...empty, message: 'Po odjęciu dylatacji i przeszkód nie ma miejsca na ' + kind + '.' };
   if (pattern === 'herringbone' && length <= width) return { ...empty, message: 'W jodełce długość musi być większa od szerokości.' };
   // Jodełka 90° uses board axes parallel/perpendicular to X; 45° rotates the whole pattern.
+  if (pattern === 'chevron' && length <= width) return { ...empty, message: 'W chevronie długość musi być większa od szerokości.' };
+  if (pattern === 'basket') {
+    // A block is a square of k planks: length = k * width (+ the grout between k planks).
+    const count = Math.min(6, Math.max(2, Math.round((length + grout) / (width + grout))));
+    const expected = count * (width + grout) - grout;
+    if (Math.abs(expected - length) > 0.5) {
+      return { ...empty, message: 'W koszyku długość musi być wielokrotnością szerokości' + (grout ? ' z fugami' : '')
+        + ' (od 2 do 6 elementów w bloku). Dla ' + count + ' elementów wpisz długość ' + Math.round(expected) + ' mm.' };
+    }
+  }
   const rotation = pattern === 'herringbone' && angle === 90 ? 0 : angle;
   const mirrorX = pattern === 'herringbone' && settings.mirror ? anchor[0] : null;
   const local = ([x, y]) => rotate([mirrorX === null ? x : 2 * mirrorX - x, y], -rotation);
@@ -293,9 +409,10 @@ export function planLayout(surface, settings, anchor = [0, 0]) {
   // Tile the plane with full modules, then inset each piece by half the grout
   // width. Adjacent modules contribute one half each, even in herringbone.
   const modules = grout ? { ...settings, length: length + grout, width: width + grout, minJoint: 0 } : settings;
-  const result = pattern === 'straight'
-    ? straightLayout(coordinates, box, modules, origin, fixedRows)
-    : herringboneLayout(coordinates, box, modules, origin);
+  const result = pattern === 'straight' ? straightLayout(coordinates, box, modules, origin, fixedRows)
+    : pattern === 'chevron' ? chevronLayout(coordinates, box, modules, origin)
+      : pattern === 'basket' ? basketLayout(coordinates, box, modules, origin)
+        : herringboneLayout(coordinates, box, modules, origin);
   if (!result) return { ...empty, message: 'Zbyt dużo elementów do wyświetlenia. Zwiększ ich rozmiar lub zmniejsz rzut.' };
   const { pieces, reused } = result;
   const needed = pieces.length - reused;

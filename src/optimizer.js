@@ -1,5 +1,5 @@
 import clipping from 'polygon-clipping';
-import { floorGeometry, planLayout, projectOntoEdge } from './geometry.js';
+import { floorGeometry, patternLattice, planLayout, projectOntoEdge } from './geometry.js';
 
 const compare = (a, b) => {
   for (let i = 0; i < a.length; i++) {
@@ -74,13 +74,9 @@ export function optimizeLayout({ room, obstacles, settings, priorities, joints =
     });
   }
 
-  const grout = settings.grout ?? 0;
-  const width = settings.width + grout, length = settings.length + grout;
-  const herringbone = settings.pattern === 'herringbone';
-  const rowCycle = settings.stagger === 'third' ? 3 : settings.stagger === 'aligned' ? 1 : 2;
-  const a = herringbone ? [length, -length] : [length, 0];
-  const b = herringbone ? [width, width] : [0, width * rowCycle];
-  const angle = (herringbone && settings.angle === 90 ? 0 : settings.angle) * Math.PI / 180;
+  const lattice = patternLattice(settings);
+  const { a, b } = lattice;
+  const angle = lattice.angle * Math.PI / 180;
   function candidate(center, i, j) {
     const x = i * a[0] + j * b[0], y = i * a[1] + j * b[1];
     sample(center.offsetX + x * Math.cos(angle) - y * Math.sin(angle), center.offsetY + x * Math.sin(angle) + y * Math.cos(angle));

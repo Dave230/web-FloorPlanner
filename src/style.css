@@ -36,10 +36,19 @@ button.link { border: 0; color: var(--blue); background: transparent; padding: 4
 
 .topbar { background: rgba(255,255,255,.92); border-bottom: 1px solid var(--line); }
 .topbar-inner {
-  max-width: 1504px; padding: 12px clamp(16px, 3.2vw, 48px); margin: 0 auto;
+  max-width: 1730px; padding: 12px clamp(16px, 3.2vw, 48px); margin: 0 auto;
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
 }
 .brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 1.035rem; font-weight: 700; letter-spacing: -.025em; }
+.plan-summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 12px; }
+.plan-summary span { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .09); color: #e4ebf5; font-size: .8125rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.welcome { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 16px; padding: 10px 12px 10px 16px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+.welcome p { color: #000; font-size: .9375rem; }
+.welcome-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.welcome-actions button { min-height: 34px; }
+.site-footer { display: flex; justify-content: center; gap: 14px; max-width: 1730px; margin: 0 auto; padding: 8px clamp(16px, 3.2vw, 48px) 28px; color: var(--muted); font-size: .8125rem; }
+.site-footer a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.site-footer a:hover { color: #000; }
 .brand-mark { width: 35px; height: 35px; border-radius: 9px; color: #fff; background: #1d1d1f; }
 .brand-mark > svg { width: 21px; height: 21px; }
 .actions { display: flex; align-items: center; gap: 8px; }
@@ -48,10 +57,9 @@ button.link { border: 0; color: var(--blue); background: transparent; padding: 4
 .actions button > span { color: var(--blue); }
 .actions button.primary > span { color: inherit; }
 
-main { max-width: 1504px; padding: 31px clamp(16px, 3.2vw, 48px) 36px; margin: 0 auto; }
-.intro { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
-h1 { font-size: clamp(2.15rem, 3.4vw, 3rem); line-height: 1.08; font-weight: 650; letter-spacing: -.048em; }
-.intro p { color: var(--muted); margin-top: 8px; font-size: 1rem; }
+main { max-width: 1730px; padding: 24px clamp(16px, 3.2vw, 48px) 36px; margin: 0 auto; }
+.intro { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
+.intro p { color: #000; font-size: 1.125rem; padding-left: 5px; }
 .project-name {
   display: flex; align-items: center; gap: 8px; width: min(216px, 100%);
   min-height: 43px; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px; background: white;
@@ -85,13 +93,14 @@ h1 { font-size: clamp(2.15rem, 3.4vw, 3rem); line-height: 1.08; font-weight: 650
 .drawing { position: relative; }
 .plan-menu { position: absolute; z-index: 2; padding: 4px; background: white; color: #1d1d1f; border-radius: 9px; border: 1px solid var(--line); }
 .plan-menu button { border-color: transparent; }
-#plan { display: block; width: 100%; height: clamp(330px, 46vh, 550px); background: #1b2029; touch-action: none; user-select: none; }
+#plan { display: block; width: 100%; height: clamp(380px, 53vh, 633px); background: #1b2029; touch-action: none; user-select: none; }
 #plan:is([data-mode="move"], [data-mode="pan"]) { cursor: grab; }
 #plan[data-mode="draw"] { cursor: crosshair; }
 #plan.dragging, #plan.dragging .vertex { cursor: grabbing; }
 .subfloor { fill: #10151d; }
+.wall-body { fill: none; stroke: #4a5361; stroke-linejoin: miter; stroke-miterlimit: 10; pointer-events: none; }
 .wall-outline { fill: none; stroke: #f2e7db; stroke-width: 1.6; vector-effect: non-scaling-stroke; pointer-events: none; }
-.priority-edge { fill: none; stroke: #89c8ff; stroke-width: 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.priority-edge { fill: none; stroke: #2f8cff; stroke-linecap: square; pointer-events: none; }
 #planningLayer { pointer-events: none; }
 #plan:is([data-mode="planning"], [data-mode="symmetry"]) { cursor: crosshair; }
 .planning-line { fill: none; stroke: #a4d5ff; stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -269,7 +278,7 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
 
 @media (min-width: 931px) {
   .workspace:not(.is-large) .canvas-card { align-self: stretch; display: flex; flex-direction: column; }
-  .workspace:not(.is-large) .drawing { flex: 1 0 clamp(466px, 46vh, 550px); }
+  .workspace:not(.is-large) .drawing { flex: 1 0 clamp(536px, 53vh, 633px); }
   .workspace:not(.is-large) #plan { position: absolute; inset: 0; height: 100%; }
 }
 @media (max-width: 930px) {
@@ -279,7 +288,7 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
 @media (max-width: 640px) {
   .topbar-inner { flex-wrap: wrap; }
   .intro { align-items: start; flex-direction: column; }
-  .intro p { font-size: .875rem; }
+  .intro p { font-size: 1rem; }
   main { padding-top: 22px; }
   .actions { justify-content: flex-end; gap: 1px; }
   .actions button { padding-inline: 7px; }
@@ -304,23 +313,29 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
 .comparison-table button { margin: 3px; }
 .library-actions { flex-wrap: wrap; }
 .saved-project { flex-wrap: wrap; }
-#installationPlan svg { display: block; width: 100%; height: auto; max-height: 430px; margin: 12px 0; background: #f7f8fb; border: 1px solid var(--line); }
+.plan-wrap { position: relative; margin: 12px 0 4px; }
+#installationPlan { overflow: hidden; border: 1px solid var(--line); background: #f7f8fb; touch-action: none; }
+#installationPlan svg { display: block; width: 100%; height: auto; max-height: min(62vh, 560px); }
+#installationPlan.is-zoomed { cursor: grab; }
+#installationPlan.is-panning { cursor: grabbing; }
+.map-tools { position: absolute; top: 8px; right: 8px; display: grid; gap: 4px; }
+.map-tools button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; background: #fff; }
+.map-hint { margin: 4px 0 10px; font-size: .78rem; }
+.installation-error { color: #b3261e; }
 #installationRows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 8px; }
 .cut-card { padding: 12px; border: 1px solid var(--line); border-radius: 8px; break-inside: avoid; }
 .cut-card h3 { font-size: .95rem; }
 .cut-card svg { display: block; width: 100%; height: 108px; margin-top: 6px; }
 .cut-card p { margin: 4px 0; font-size: .78rem; }
 .cut-outline { fill: #dce5ef; stroke: #36465d; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.cut-number, .mount-number { text-anchor: middle; dominant-baseline: central; pointer-events: none; fill: #172436; }
-.cut-number { stroke: #fff; stroke-width: .075em; paint-order: stroke; }
+.mount-number { text-anchor: middle; dominant-baseline: central; pointer-events: none; fill: #172436; }
+.cut-removed { fill: #f7dada; stroke: #7a8494; stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.cut-dimension { fill: #172436; stroke: #fff; stroke-width: .12em; paint-order: stroke; pointer-events: none; }
 .mount-piece { fill: #e9cda6; stroke: #526074; stroke-width: .65; vector-effect: non-scaling-stroke; }
+.mount-cut { fill: #f0a35e; }
 .mount-done { fill: #b9daca; }
-.mount-check { display: flex; flex-direction: row; align-items: center; gap: 5px; margin-top: 5px; }
-@media print {
-  body.printing-installation > :not(#installationDialog) { display: none !important; }
-  body.printing-installation #installationDialog { position: static; inset: auto; margin: 0; padding: 0; width: 100%; max-height: none; overflow: visible; border: 0; }
-  body.printing-installation #installationDialog::backdrop { display: none; }
-  body.printing-installation .installation-controls, body.printing-installation #installationPaging,
-  body.printing-installation #installationDialog .close, body.printing-installation .mount-check { display: none; }
-  body.printing-installation #installationPlan svg { max-height: 270px; }
-}
+.mount-selected { stroke: #d64545; stroke-width: 2.5; }
+.mount-locate { margin-top: 6px; min-height: 30px; padding: 3px 10px; font-size: .78rem; }
+.mount-check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; margin-top: 5px; }
+.cut-card .mount-check input[type="checkbox"] { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--blue); }
+

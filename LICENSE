@@ -1,0 +1,11 @@
+Copyright (c) 2026 Dawid Pela. All rights reserved.
+
+The source code in this repository is published for viewing and evaluation only.
+No permission is granted to copy, modify, distribute, sublicense or use it in
+other projects without the written permission of the copyright holder.
+
+Third-party components keep their own licenses:
+
+- src/fonts/Roboto-*.ttf: Roboto, SIL Open Font License 1.1 (see src/fonts/OFL.txt).
+- npm dependencies (clipper-lib, polygon-clipping, pdf-lib, @pdf-lib/fontkit):
+  see the license of each package in node_modules or on npm.

@@ -1,6 +1,61 @@
-# web-FloorPlanner — Planer podłogi
+# Planer podłogi
 
-Przeglądarkowy edytor podłogi: plan pomieszczenia, układ prosty lub jodełka, podgląd docinek i szacunek materiału. Obliczenia odbywają się w przeglądarce w milimetrach.
+Przeglądarkowy planer układania paneli i płytek. Rysujesz pomieszczenie, wybierasz wzór, a aplikacja układa element po elemencie, pokazuje docinki, szacuje odpad i przygotowuje instrukcję montażu do pobrania. Wszystko liczy się w przeglądarce, w milimetrach, bez konta i bez serwera.
+
+Repozytorium: [github.com/Dave230/web-FloorPlanner](https://github.com/Dave230/web-FloorPlanner)
+
+## Co potrafi
+
+- **Dowolny rzut:** szablony (prostokąt, litera L, L z filarem, poddasze) albo własny obrys rysowany po narożnikach. Przeszkody, skosy dachowe, dokładne współrzędne i wymiary na żywo.
+- **Cztery wzory:** prosty, jodełka, chevron i koszyk, dla paneli i płytek (z fugą).
+- **Wynik od razu:** powierzchnia, liczba elementów, odpad i liczba docinków widać nad rzutem, a ostrzeżenia o zbyt krótkich lub wąskich docinkach przy każdym elemencie.
+- **Optymalizacja:** wskazujesz ważne ściany lub strefy i symetrię, a aplikacja szuka przesunięcia układu z mniejszą liczbą problematycznych docinków.
+- **Instrukcja montażu:** numerowany rzut z lupą, karty docinków z wymiarami i mapką miejsca, odhaczanie postępu oraz eksport do PDF, CSV i SVG.
+- **Udostępnianie:** przycisk „Udostępnij” kopiuje link z całym projektem w adresie. Dane nie trafiają na żaden serwer.
+- **Biblioteka projektów:** automatyczny zapis w przeglądarce (IndexedDB), warianty układu do porównania, import i eksport do JSON.
+
+## Szybki start
+
+1. Wybierz szablon rzutu albo kliknij „Rysuj obrys” i wskaż narożniki.
+2. W sekcji „Panele i układ” ustaw wymiary elementu, wzór, kierunek i dylatację.
+3. Odczytaj wynik nad rzutem. Kliknij element, żeby zobaczyć jego wymiary i ostrzeżenia.
+4. Opcjonalnie wskaż ważne ściany i kliknij „Znajdź lepszy układ”.
+5. Kliknij „Instrukcja montażu” i pobierz PDF.
+
+## Wzory układania
+
+| Wzór | Uwagi |
+|---|---|
+| Prosty | Przesunięcie rzędów: ekonomiczne („z odpadu”), cegiełka 1/2 lub schodkowe 1/3. Kierunek 0°, 90° lub 45°. |
+| Jodełka | Długość musi być większa od szerokości. Kierunek 90° lub 45°, opcjonalne odbicie lustrzane. |
+| Chevron | Końce elementów są cięte pod kątem 45° lub 60°. Kierunek 0° lub 90°. Długość musi być większa od szerokości. |
+| Koszyk | Kwadratowe bloki po 2–6 elementów, na przemian poziomo i pionowo. Długość musi być równa liczbie elementów razy szerokość (przy płytkach plus fugi między nimi). Przy złej długości aplikacja podpowiada właściwą. |
+
+## Instrukcja montażu i eksport
+
+- **PDF:** strona 1 to cały rzut na A4 w poziomie. Gdy numery byłyby za małe, kolejne strony pokazują powiększone fragmenty rzutu. Dalej są karty docinków z wymiarami na rysunku, zaznaczoną odciętą częścią i mapką położenia, a każda strona ma stopkę z numerem. Generator ładuje się dopiero po kliknięciu.
+- **CSV:** lista elementów (numer, rząd, wymiary, docinek, środek, stan). Separator średnik, przecinek dziesiętny i BOM, więc polski Excel otwiera plik poprawnie.
+- **SVG:** rzut z numerami w rzeczywistych milimetrach, z wbudowanymi stylami.
+- **Lupa:** na ekranie przybliżasz rzut kółkiem myszy lub przyciskami, przeciągasz go myszą, a dwuklik pokazuje całość. Przycisk „Pokaż na rzucie” na karcie przybliża dany element.
+- **Link:** projekt jest kompresowany i zapisany w części adresu po `#`. Po otwarciu linku aplikacja pyta, czy wczytać go jako nową kopię. Link to migawka, a postęp montażu się nie przenosi.
+
+Numeracja idzie rzędami od punktu startowego. Kąty na kartach opisują krawędzie względem osi elementu i nie są ustawieniem piły. Kolejność zatrzaskiwania sprawdź w instrukcji producenta.
+
+## Pozostałe funkcje
+
+- **Edycja rzutu:** przeciąganie narożników i ścian, dodawanie narożnika kliknięciem w ścianę, odległości przeszkody od ścian, przeciąganie całego układu i przesunięcie w mm. Cofanie i ponawianie: Ctrl+Z, Ctrl+Y.
+- **Ściany:** mają 10 cm grubości i są rysowane na zewnątrz obrysu, więc nie zmieniają powierzchni podłogi. Ważne ściany są podświetlone na niebiesko na całej grubości.
+- **Narzędzia rzutu i elementy dodatkowe:** pomiar, linia montażowa, strefa priorytetowa, drzwi, okna, meble i profile dylatacyjne. Otwory i meble to opis rzutu. Profile odejmują pas od powierzchni układania i wpływają na docinki. Punkt startowy ustawiasz na rzucie lub ze współrzędnych.
+- **Duży obszar roboczy:** rzut można rozciągnąć na całe okno (Escape wraca do widoku normalnego).
+- **Warianty:** zapisz kilka układów jednego rzutu, porównaj liczbę elementów, odpad i ostrzeżenia, a potem wczytaj wybrany.
+- **Szablon Poddasze:** 905 × 610 cm, podest 102 cm i ścianka 9 cm. Ustawia jodełkę 90° z odbiciem, panele 630 × 126 mm i dwa pasy pod skosami. Uskoki bez pełnej wymiarówki są orientacyjne, a szablon nie odwzorowuje wyposażenia ani otworów.
+
+## Ograniczenia
+
+- Aplikacja liczy elementy w sztukach. Nie przelicza ich na paczki i nie liczy kosztu, a szacunek nie zawiera zapasu montażowego.
+- Optymalizacja porównuje próbki przesunięć układu. To nie jest gwarancja globalnego minimum ani pełna optymalizacja odpadu. Tryb ekonomiczny prostego układu używa prostokątnej resztki z końca poprzedniego rzędu.
+- Mijanka styków jest sprawdzana tylko w układzie prostym. Chevron i koszyk nie mają takiej kontroli.
+- Projekt to jedno pomieszczenie. Dane są tylko w przeglądarce, na bieżącym adresie. Nie ma kont ani synchronizacji, więc do przeniesienia na inne urządzenie służy eksport JSON albo link.
 
 ## Uruchomienie lokalne
 
@@ -11,33 +66,32 @@ npm ci
 npm run dev
 ```
 
-W terminalu pojawi się adres podglądu. Gotową wersję do wdrożenia tworzy `npm run build` w katalogu [dist](./dist/); lokalnie można ją sprawdzić przez `npm run preview`.
+Adres podglądu pojawi się w terminalu. `npm run build` tworzy gotową wersję w katalogu `dist`, a `npm run preview` pozwala ją sprawdzić lokalnie.
 
-## Praca z projektem
+## Struktura
 
-- **Pomieszczenie:** wybierz szablon albo klikaj narożniki po obwodzie w trybie „Rysuj obrys”. „Przeszkoda” działa tak samo. We „Współrzędnych” można wpisać dokładne punkty lub dodać prostokąt z wymiarów i położenia. Przy rysowaniu i przeciąganiu narożnika długości zmienianych odcinków są widoczne na żywo.
-- **Edycja rzutu:** w trybie z ikoną wierzchołków przeciągnij ścianę prostopadle do jej kierunku lub przeciągnij całe wnętrze przeszkody. Kliknij ścianę w tym trybie albo kliknij ją prawym przyciskiem, aby dodać narożnik. Dla zaznaczonej przeszkody odległości są mierzone od jej krawędzi do odcinków ścian. Kliknięcie odległości na liście pokazuje linię do wybranej ściany.
-- **Skosy:** kliknij „Dodaj skos” i wyznacz obszar. W trybie edycji kliknij skos, aby zaznaczyć go i przeciągnąć narożniki, wpisać szerokość i głębokość w mm lub go usunąć. Wymiary liczone są równolegle do osi X i Y. Wyszarzenie nie zmienia powierzchni ani docinek.
-- **Szablon Poddasze:** zewnętrzne wymiary 905 × 610 cm, podest 102 cm i ścianka gruba na 9 cm, wysunięta o 100 cm do poziomu ściany łazienki. Pozostawiono 270 cm od drugiej strony ścianki do zewnętrznej krawędzi. Uskoki bez pełnej wymiarówki są orientacyjne. Szablon ustawia jodełkę 90° z odbiciem, panele 630 × 126 mm, dylatację obwodową 12 mm i dwa pasy pod skosami po 200 cm. Nie odwzorowuje wyposażenia, otworów drzwiowych ani dodatkowej dylatacji wewnętrznej.
-- **Układ i widok:** ustaw rozmiar, wzór i dylatację. Ikona czterech kierunków włącza przeciąganie całego układu paneli, a ustawienia rozwijane pozwalają wpisać przesunięcie w mm. Ikona dłoni przesuwa sam widok: po jej wybraniu przeciągnij rzut myszą lub palcem. Możesz też przeciągać z wciśniętym Shift lub środkowym przyciskiem myszy.
-- **Duży obszar roboczy:** ostatni przycisk obok zoomu rozciąga rzut na całe okno przeglądarki. Ustawienia i podsumowanie są w bocznym panelu, który możesz schować lub wysunąć ikoną w pasku rzutu. Aby wrócić, kliknij przycisk ponownie albo naciśnij Escape.
-- **Docinki:** w trybie kursora wskaż lub kliknij panel. Wymiary nieregularnej docinki oznaczają jej maksymalny rozmiar wzdłuż i w poprzek deski; zarys na rzucie pokazuje kształt. Mijanka jest sprawdzana między sąsiednimi rzędami układu prostego. W jodełce 90° osie desek biegną równolegle i prostopadle do osi X, a wariant 45° obraca ten układ o 45°.
-- **Płytki:** przełącz materiał na „Płytki”. Ustaw długość i szerokość, wzór, kierunek oraz fugę od 1 do 4 mm co 0,5 mm. Szerokość fugi wpływa na rzeczywisty rozstaw i docinki; dylatację przy ścianach ustawisz osobno w opcjach docinek. Płytki i panele zachowują własne ustawienia w projekcie. Szacunek odpadu ceramicznego nie traktuje fugi jako zużytej płytki.
-- **Optymalizacja:** kliknij „Wybierz ważne ściany”, a następnie wskaż odcinki na rzucie. „Znajdź lepszy układ” porównuje przesunięcia bez zmiany wzoru, kąta, fugi ani dylatacji. Wyniki pokazują liczbę elementów, szacowany odpad i liczbę ostrzeżeń (także o małych ukośnych docinkach). Kliknij wynik, żeby go podejrzeć, i „Zastosuj”, żeby zmienić projekt. To porównanie próbek, nie gwarancja globalnego minimum ani pełna optymalizacja wykorzystania odpadów.
-- **Zakupy:** liczba paneli nie uwzględnia zapasu montażowego ani pakietów. Tryb ekonomiczny próbuje użyć prostokątnej resztki z końca poprzedniego rzędu na początku następnego; nie optymalizuje wszystkich docinek ani paneli lewych i prawych w jodełce.
-- **Narzędzia rzutu:** zaznacz linijkę, linię montażową, strefę, otwory, meble lub profile dylatacyjne. Otwory i meble są opisem rzutu; profile odejmują pas od powierzchni układania i wpływają na docinki. Punkt startowy ustaw na rzucie lub ze współrzędnych. Do optymalizacji symetrii wskaż dwie przeciwległe, równoległe ściany. Cofanie i ponawianie: Ctrl+Z, Ctrl+Y lub Ctrl+Shift+Z.
-- **Instrukcja montażu:** użyj ponumerowanego rzutu, listy pozostałych docinek i oznaczeń postępu. Kąty na kartach opisują krawędzie względem osi elementu; nie są bezpośrednio ustawieniami piły. Zmiana geometrii montażu tworzy inną listę i nie przenosi zaznaczeń na inne elementy. W oknie drukowania wybierz zapis do PDF.
-- **Warianty układu:** zapisz i porównaj kilka wzorów dla jednego rzutu, a następnie wczytaj wybrany wariant. Powierzchnia wyrażona w m² w tabeli oznacza szacowaną ilość materiału do zakupu.
-- **Biblioteka:** zmiany zapisują się automatycznie w IndexedDB na bieżącym adresie i w danej przeglądarce. Ostatni projekt wraca przy następnym otwarciu, a dotychczasowe zapisy są migrowane z poprzedniego magazynu. Nie ma kont ani synchronizacji. „Projekty” pozwalają duplikować, zapisać pod nową nazwą, importować pojedynczy JSON lub kopię całej biblioteki i poprosić przeglądarkę o trwałe przechowywanie. Przyznanie trwałego zapisu zależy od przeglądarki; nie chroni przed ręcznym usunięciem danych. Kopię biblioteki można importować bez nadpisywania bieżących projektów.
+| Plik | Zawartość |
+|---|---|
+| `src/app.js` | interfejs, stan projektu, historia, biblioteka, link do udostępnienia |
+| `src/geometry.js` | obrys, dylatacje, układanie wzorów i docinki |
+| `src/optimizer.js`, `src/optimizer-worker.js` | wyszukiwanie lepszego przesunięcia układu (w tle) |
+| `src/project.js`, `src/planning.js` | model i walidacja projektu, znaczniki rzutu, warianty |
+| `src/view.js`, `src/style.css`, `src/icons.js` | rysowanie rzutu i wygląd |
+| `src/installation.js`, `src/mounting.js` | okno instrukcji montażu, numeracja, rysunki docinków |
+| `src/pdf.js`, `src/exports.js`, `src/share.js` | PDF, CSV i SVG, link do udostępnienia |
+| `src/library.js` | zapis projektów w IndexedDB |
+| `src/fonts/` | czcionka Roboto do PDF (licencja SIL OFL w `OFL.txt`) |
+
+Zależności: `polygon-clipping` i `clipper-lib` (operacje na wielokątach), `pdf-lib` z `@pdf-lib/fontkit` (PDF), `vite` (build).
 
 ## Wdrożenie na Cloudflare
 
-**Cloudflare Pages** jest najprostsze w tym przypadku: aplikacja nie potrzebuje bazy, API ani funkcji serwerowych.
+Aplikacja nie potrzebuje bazy, API ani funkcji serwerowych. Najprościej użyć **Cloudflare Pages**.
 
-- **Direct Upload:** uruchom `npm ci` i `npm run build`, a potem prześlij katalog `dist` w [Cloudflare Pages – Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/).
-- **Z repozytorium:** w Cloudflare otwórz **Workers & Pages → Create application → Continue to Pages → Import an existing Git repository**. Wybierz `web-FloorPlanner` i gałąź `main`, zostaw katalog główny pusty, ustaw komendę budowania `npm run build` i katalog wynikowy `dist`. Wybierz Node.js 24 (np. przez zmienną budowania `NODE_VERSION=24`). [Instrukcja integracji GitHub z Pages](https://developers.cloudflare.com/pages/get-started/git-integration/).
+- **Direct Upload:** uruchom `npm ci` i `npm run build`, a potem prześlij katalog `dist` ([instrukcja](https://developers.cloudflare.com/pages/get-started/direct-upload/)).
+- **Z repozytorium:** w Cloudflare wybierz **Workers & Pages → Create application → Pages → Import an existing Git repository**. Wskaż `web-FloorPlanner` i gałąź `main`, komendę budowania `npm run build` i katalog wynikowy `dist`. Ustaw Node.js 24, na przykład zmienną `NODE_VERSION=24` ([instrukcja](https://developers.cloudflare.com/pages/get-started/git-integration/)).
 
-Jeśli wolisz **Cloudflare Workers Static Assets**, w [wrangler.jsonc](./wrangler.jsonc) katalog zasobów wskazuje ten sam build:
+Możesz też użyć **Workers Static Assets**. Plik [wrangler.jsonc](./wrangler.jsonc) wskazuje ten sam katalog `dist`:
 
 ```sh
 npm ci
@@ -45,4 +99,12 @@ npm run build
 npx wrangler@4 deploy
 ```
 
-Wrangler może poprosić o zalogowanie do konta Cloudflare. Jeśli podłączasz repozytorium przez Workers Builds, ustaw `npm run build` jako komendę budowania i `npx wrangler@4 deploy` jako komendę wdrożenia. Nazwa Workera w panelu musi być taka sama jak w konfiguracji: `web-floorplanner`. [Dokumentacja Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
+Wrangler może poprosić o zalogowanie do konta Cloudflare. Przy Workers Builds ustaw `npm run build` jako komendę budowania i `npx wrangler@4 deploy` jako komendę wdrożenia. Nazwa Workera w panelu musi być taka sama jak w konfiguracji: `web-floorplanner` ([dokumentacja](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)).
+
+## Licencja
+
+Copyright © 2026 Dawid Pela. Wszelkie prawa zastrzeżone. Kod jest opublikowany do wglądu i oceny. Kopiowanie, modyfikowanie i używanie go w innych projektach wymaga zgody autora (zob. [LICENSE](./LICENSE)).
+
+Czcionka Roboto w `src/fonts/` jest na licencji SIL Open Font License 1.1. Zależności npm mają własne licencje.
+
+Autor: Dawid Pela.

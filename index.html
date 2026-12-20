@@ -4,14 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f5f7">
-  <title>Planer paneli</title>
+  <title>Planer podłogi</title>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand"><span class="brand-mark" data-icon="floor" aria-hidden="true"></span>Planer paneli</div>
+      <div class="brand" role="img" aria-label="Planer podłogi"><span class="brand-mark" data-icon="floor" aria-hidden="true"></span></div>
       <div class="actions">
         <button id="openProjects"><span data-icon="folder"></span> Projekty</button>
+        <button id="share" title="Skopiuj link z całym projektem"><span data-icon="link"></span> Udostępnij</button>
         <button id="export"><span data-icon="export"></span> Eksportuj</button>
         <button id="save" class="primary"><span data-icon="save"></span> Zapisz projekt</button>
       </div>
@@ -19,13 +20,21 @@
   </header>
   <main>
     <div class="intro">
-      <div><h1>Planer podłogi</h1><p>Zaplanuj układ paneli i sprawdź docinki przed montażem.</p></div>
+      <p>Zaplanuj układ paneli i sprawdź docinki przed montażem.</p>
       <label class="project-name"><span data-icon="file"></span><input id="projectName" maxlength="80" aria-label="Nazwa projektu" title="Nazwa projektu"><span data-icon="edit"></span></label>
     </div>
+    <aside id="welcome" class="welcome" hidden>
+      <p id="welcomeText"></p>
+      <div class="welcome-actions">
+        <button type="button" id="welcomeDraw">Narysuj własny rzut</button>
+        <button type="button" id="welcomeClose" aria-label="Ukryj podpowiedź" title="Ukryj podpowiedź"><span data-icon="close"></span></button>
+      </div>
+    </aside>
     <div class="workspace" id="workspace">
       <section class="canvas-card" aria-labelledby="planHeading">
         <div class="canvas-top">
           <div class="canvas-title"><span data-icon="plan"></span><h2 id="planHeading">Rzut podłogi</h2></div>
+          <div class="plan-summary" id="planSummary" aria-live="polite"></div>
           <div class="canvas-tools" aria-label="Narzędzia rzutu">
             <button type="button" class="tool active" data-mode="inspect" aria-label="Wskaż panel" aria-describedby="inspectTip"><span data-icon="cursor"></span><span class="tool-tip" id="inspectTip" role="tooltip">Sprawdź wymiary, numer rzędu i ostrzeżenia.</span></button>
             <button type="button" class="tool" data-mode="pan" aria-label="Przesuń widok" aria-describedby="panTip"><span data-icon="hand"></span><span class="tool-tip" id="panTip" role="tooltip">Przeciągnij widok bez zmiany układu.</span></button>
@@ -107,13 +116,14 @@
             <label>Szerokość <span class="unit"><input data-key="width" type="number" min="1" max="20000" step="1" required><span>mm</span></span></label>
           </div>
           <div class="segmented" role="group" aria-label="Wzór układania">
-            <button data-pattern="straight">Prosty</button><button data-pattern="herringbone">Jodełka</button>
+            <button data-pattern="straight">Prosty</button><button data-pattern="herringbone">Jodełka</button><button data-pattern="chevron">Chevron</button><button data-pattern="basket">Koszyk</button>
           </div>
           <div class="split">
             <label>Kierunek<select data-key="angle" id="angle"></select></label>
             <label id="panelGapField">Dylatacja <span class="unit"><input data-key="gap" type="number" min="0" max="1000" step="1" required><span>mm</span></span></label>
             <label id="groutField" hidden>Fuga<select id="grout" data-key="grout"></select></label>
           </div>
+          <label id="cutAngleField" hidden>Kąt cięcia końców<select data-key="cutAngle" id="cutAngle"><option value="45">45°</option><option value="60">60°</option></select></label>
           <label id="staggerField">Przesunięcie rzędów<select data-key="stagger" id="stagger"></select></label>
           <label id="mirrorField" class="check-field" hidden><input id="mirror" type="checkbox"> Odbicie lustrzane</label>
           <details id="advanced">
@@ -149,7 +159,7 @@
           <div class="section-title"><span data-icon="plan"></span><h2>Projekt i montaż</h2></div>
           <div class="split">
             <button type="button" id="undo">Cofnij</button><button type="button" id="redo">Ponów</button>
-            <button type="button" id="openPlanning">Narzędzia rzutu</button><button type="button" id="openVariants">Warianty układu</button>
+            <button type="button" id="openPlanning">Narzędzia rzutu i elementy dodatkowe</button><button type="button" id="openVariants">Warianty układu</button>
           </div>
           <button type="button" id="openInstallation" class="primary">Instrukcja montażu</button>
         </section>
@@ -165,6 +175,10 @@
     </section>
     </div>
   </main>
+  <footer class="site-footer">
+    <span>Created by Dawid Pela</span>
+    <a href="https://github.com/Dave230/" target="_blank" rel="noopener noreferrer">GitHub</a>
+  </footer>
   <dialog id="geometryDialog">
     <div class="dialog-head"><h2>Geometria pomieszczenia</h2><button class="close" data-close aria-label="Zamknij"><span data-icon="close"></span></button></div>
     <label>Edytowany kształt<select id="shapeSelect"></select></label>
@@ -202,7 +216,7 @@
     <p id="projectError" class="error" role="alert"></p>
   </dialog>
   <dialog id="planningDialog">
-    <div class="dialog-head"><h2>Narzędzia rzutu</h2><button class="close" data-close aria-label="Zamknij"><span data-icon="close"></span></button></div>
+    <div class="dialog-head"><h2>Narzędzia rzutu i elementy dodatkowe</h2><button class="close" data-close aria-label="Zamknij"><span data-icon="close"></span></button></div>
     <form id="planToolForm" class="planning-form">
       <label>Narzędzie<select id="planKind"></select></label>
       <label id="markNameField">Nazwa<input id="markName" maxlength="80"></label>
@@ -244,9 +258,20 @@
     <p class="installation-note">Numeracja porządkuje elementy rzędami od punktu startowego. Kolejność zatrzaskiwania sprawdź w instrukcji producenta.</p>
     <div class="inline-form installation-controls">
       <label>Pokaż<select id="installationFilter"><option value="cuts">Pozostałe docinki</option><option value="remaining">Pozostałe elementy</option><option value="all">Wszystkie elementy</option></select></label>
-      <button type="button" id="printInstallation" class="primary">Drukuj / zapisz PDF</button>
+      <button type="button" id="downloadInstallation" class="primary">Pobierz PDF</button>
+      <button type="button" id="downloadCsv">Pobierz CSV</button>
+      <button type="button" id="downloadSvg">Pobierz SVG</button>
     </div>
-    <div id="installationPlan"></div>
+    <p id="installationError" class="installation-error" role="alert" hidden></p>
+    <div class="plan-wrap">
+      <div id="installationPlan"></div>
+      <div class="map-tools" role="group" aria-label="Lupa rzutu">
+        <button type="button" id="mapZoomIn" aria-label="Powiększ" title="Powiększ"><span data-icon="plus"></span></button>
+        <button type="button" id="mapZoomOut" aria-label="Pomniejsz" title="Pomniejsz"><span data-icon="minus"></span></button>
+        <button type="button" id="mapReset" aria-label="Cały rzut" title="Cały rzut"><span data-icon="fit"></span></button>
+      </div>
+    </div>
+    <p class="map-hint">Lupa: kółko myszy lub przyciski +/−. Przeciągnij, aby przesunąć. Dwuklik pokazuje cały rzut.</p>
     <div id="installationRows"></div>
     <div id="installationPaging" class="dialog-actions"><button type="button" id="previousCuts">Wstecz</button><output id="cutPage"></output><button type="button" id="nextCuts">Dalej</button></div>
   </dialog>

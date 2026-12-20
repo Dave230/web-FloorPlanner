@@ -1,11 +1,12 @@
 import './style.css';
 import { bounds, containsObstacle, floorGeometry, planLayout, projectOntoEdge, rectangle, validRing, wallClearances } from './geometry.js';
-import { angles, groutSizes, newProject, templateGeometry, validateProject } from './project.js';
+import { angles, groutSizes, newProject, patternLabels, templateGeometry, validateProject } from './project.js';
 import { importLibrary, lastProject, listProjects, removeFromLibrary, saveToLibrary, setActive } from './library.js';
 import { createPlanView, measured, rounded } from './view.js';
 import { showIcons } from './icons.js';
 import { currentVariant, furniture, objectLabels, projectJoints, validPoint, variantLayout } from './planning.js';
 import { createInstallation } from './installation.js';
+import { createShareLink, hasShareLink, readShareLink } from './share.js';
 
 const $ = selector => document.querySelector(selector);
 const svg = $('#plan');
@@ -55,6 +56,7 @@ function recordEdit(group) {
   history.group = group;
   history.next = [];
   dirty = true;
+  hideWelcome();
   historyButtons();
   if (!group) queueSave();
 }
@@ -388,7 +390,40 @@ function render() {
   $('#waste').textContent = message.hidden ? measured(layout.waste) + '%' : '—';
   $('#warnings').textContent = message.hidden ? rounded(layout.warnings) : '—';
   $('#reuse').textContent = layout.reused ? 'Z odzysku: ' + layout.reused + ' · bez zapasu' : 'Szacunek bez zapasu';
+  updateSummary(message.hidden && area !== undefined ? layout : null, area);
 }
+
+// Key numbers next to the plan, so they are visible without scrolling down to the cards.
+function updateSummary(layout, area) {
+  const summary = $('#planSummary');
+  const welcome = $('#welcomeText');
+  if (!layout) {
+    summary.replaceChildren();
+    welcome.textContent = 'Zmień wymiary, wzór lub materiał po prawej, a rzut i wynik przeliczą się od razu.';
+    return;
+  }
+  const unit = isTiles() ? 'płytek' : 'paneli';
+  const areaText = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(area / 1e6) + ' m²';
+  const cuts = layout.pieces.filter(piece => piece.cut).length;
+  const chips = [areaText, rounded(layout.needed) + ' ' + unit, 'odpad ' + measured(layout.waste) + '%', rounded(cuts) + ' docinków'];
+  summary.replaceChildren(...chips.map(text => Object.assign(document.createElement('span'), { textContent: text })));
+  welcome.textContent = 'Przykładowy pokój ' + areaText + ': ' + rounded(layout.needed) + ' ' + unit + ', odpad ' + measured(layout.waste)
+    + '%, ' + rounded(cuts) + ' docinków. Zmień wymiary, wzór lub materiał po prawej, a wynik przeliczy się od razu.';
+}
+
+const welcomeKey = 'planer-podlogi:welcome-hidden';
+function showWelcome() {
+  try { if (localStorage.getItem(welcomeKey)) return; } catch { /* storage unavailable: show the hint anyway */ }
+  $('#welcome').hidden = false;
+  scheduleRender();
+}
+function hideWelcome() {
+  if ($('#welcome').hidden) return;
+  $('#welcome').hidden = true;
+  try { localStorage.setItem(welcomeKey, '1'); } catch { /* ignore */ }
+}
+$('#welcomeClose').addEventListener('click', hideWelcome);
+$('#welcomeDraw').addEventListener('click', () => { hideWelcome(); startDrawing('room'); });
 
 function scheduleRender() {
   if (!frame) frame = requestAnimationFrame(render);
@@ -433,10 +468,11 @@ function syncInputs() {
   const angleSelect = $('#angle');
   angleSelect.replaceChildren(...angles(pattern).map(angle => new Option(angle + '°', angle)));
   settingsInputs.forEach(input => { input.value = settings[input.dataset.key] ?? ''; });
-  $('#staggerField').hidden = pattern === 'herringbone';
+  $('#staggerField').hidden = pattern !== 'straight';
+  $('#cutAngleField').hidden = pattern !== 'chevron';
   $('#mirrorField').hidden = pattern !== 'herringbone';
   $('#mirror').checked = settings.mirror;
-  document.querySelector('[data-key="minJoint"]').closest('label').hidden = tiles || pattern === 'herringbone';
+  document.querySelector('[data-key="minJoint"]').closest('label').hidden = tiles || pattern !== 'straight';
   document.querySelectorAll('[data-pattern]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.pattern === pattern));
   });
@@ -725,7 +761,7 @@ function showVariants() {
     const layout = variantLayout(project, variant);
     const { pattern, angle, length, width } = variant.settings;
     const cells = [
-      (variant.name ?? 'Bieżący układ') + ' · ' + (variant.material === 'tiles' ? 'Płytki' : 'Panele') + ' · ' + (pattern === 'herringbone' ? 'Jodełka ' : 'Prosty ') + angle + '°',
+      (variant.name ?? 'Bieżący układ') + ' · ' + (variant.material === 'tiles' ? 'Płytki' : 'Panele') + ' · ' + patternLabels[pattern] + ' ' + angle + '°',
       layout.message ?? (layout.needed + ' szt. / ' + measured(layout.needed * length * width / 1e6) + ' m²'),
       layout.message ? '—' : measured(layout.waste) + '%', layout.message ? '—' : layout.warnings
     ];
@@ -1264,6 +1300,39 @@ $('#export').addEventListener('click', () => {
   toast('Wyeksportowano projekt do pliku JSON.');
 });
 
+$('#share').addEventListener('click', async () => {
+  const current = currentProject();
+  if (!current) return;
+  try {
+    const link = await createShareLink(current);
+    try {
+      await navigator.clipboard.writeText(link);
+      toast(link.length > 6000
+        ? 'Link skopiowany, ale jest długi (' + link.length + ' znaków). Niektóre komunikatory mogą go ucinać.'
+        : 'Link z projektem skopiowany do schowka.');
+    } catch {
+      window.prompt('Skopiuj link z projektem:', link);
+    }
+  } catch {
+    toast('Nie udało się utworzyć linku. Użyj Eksportuj, aby zapisać plik.');
+  }
+});
+
+// A link carries the whole project in its fragment; opening it adds a copy to this browser's library.
+async function openSharedLink() {
+  if (!hasShareLink(location.hash)) return false;
+  const hash = location.hash;
+  window.history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const shared = await readShareLink(hash);
+    if (!window.confirm('Ten link zawiera projekt „' + shared.name + '”. Wczytać go jako nową kopię w Twojej bibliotece?')) return false;
+    return await loadProject(shared, true);
+  } catch {
+    toast('Nie można wczytać projektu z linku. Jest uszkodzony albo zbyt długi.');
+    return false;
+  }
+}
+
 async function loadProject(next, create = false) {
   await saveQueue;
   if (dirty && !window.confirm('Bieżący projekt ma niezapisane zmiany. Przejść do innego projektu?')) return false;
@@ -1378,7 +1447,7 @@ $('#importFile').addEventListener('change', async event => {
     next.id = crypto.randomUUID();
     if (await loadProject(next, true)) toast('Projekt wczytany do bieżącej biblioteki.');
   } catch {
-    $('#projectError').textContent = 'Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera paneli.';
+    $('#projectError').textContent = 'Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.';
   }
 });
 
@@ -1388,6 +1457,8 @@ view.fit(project.room);
 render();
 setMode('inspect');
 historyButtons();
-lastProject().then(last => {
-  if (last && savedRevision === 0 && !dirty) return loadProject(last);
-}).catch(() => toast('Biblioteka lokalna niedostępna. Możesz nadal eksportować projekty.'));
+openSharedLink().then(opened => opened || lastProject().then(last => {
+  if (!last) return showWelcome();
+  // "Poddasze" was the old automatic project name; show it as the current default.
+  if (savedRevision === 0 && !dirty) return loadProject(last.name === 'Poddasze' ? { ...last, name: 'Pokój' } : last);
+})).catch(() => toast('Biblioteka lokalna niedostępna. Możesz nadal eksportować projekty.'));
