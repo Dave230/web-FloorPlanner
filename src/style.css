@@ -215,7 +215,7 @@ summary { color: var(--blue); font-size: .875rem; font-weight: 600; padding-bloc
 details[open] .split { margin-top: 9px; }
 .layout-message { margin-top: 12px; padding: 9px 13px; background: #fff2df; border: 1px solid #f4d2a3; color: #78411c; border-radius: 8px; }
 
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 15px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--line); }
 .stats > div { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); display: flex; align-items: flex-start; gap: 11px; padding: 14px; }
 .stat-icon { width: 32px; height: 32px; color: var(--blue); background: var(--blue-soft); border-radius: 8px; }
 .stat-icon.amber { color: #9a4c10; background: #fff1df; }
@@ -240,7 +240,7 @@ body.workspace-large { overflow: hidden; }
   min-height: 0; padding: 12px; overflow: auto; overscroll-behavior: contain; background: #f5f5f7;
   border-left: 1px solid var(--line);
 }
-.workspace.is-large .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.workspace.is-large .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding-top: 0; border-top: 0; }
 .workspace.is-large .layout-message { margin: 0 0 10px; }
 .workspace.is-large .stats > div { padding: 10px; gap: 6px; flex-direction: column; }
 .workspace.is-large .stats strong { font-size: 1.275rem; }
@@ -277,9 +277,15 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
 #toast.visible { display: block; }
 
 @media (min-width: 931px) {
-  .workspace:not(.is-large) .canvas-card { align-self: stretch; display: flex; flex-direction: column; }
-  .workspace:not(.is-large) .drawing { flex: 1 0 clamp(536px, 53vh, 633px); }
+  /* The plan takes the height of the window; the side panel scrolls on its own. */
+  .workspace:not(.is-large) { align-items: stretch; height: clamp(560px, calc(100vh - 190px), 1100px); height: clamp(560px, calc(100dvh - 190px), 1100px); }
+  .workspace:not(.is-large) .canvas-card { display: flex; flex-direction: column; min-height: 0; }
+  .workspace:not(.is-large) .drawing { flex: 1 1 0; min-height: 0; }
   .workspace:not(.is-large) #plan { position: absolute; inset: 0; height: 100%; }
+  .workspace:not(.is-large) .settings {
+    align-content: start; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding: 0 6px 0 0; scrollbar-width: thin; scrollbar-color: #c3c8d2 transparent;
+  }
 }
 @media (max-width: 930px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
