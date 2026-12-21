@@ -119,16 +119,21 @@ export function rolls(n) {
 }
 export const formatMoney = n => decimal(n, Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2) + ' zł';
 
+// What the shopping list adds up: the panels or tiles, plus the underlay and the skirting boards when they are ticked.
+// `complete` is false when a ticked item has no price yet, so the sum leaves it out.
+export function shoppingTotal(project, material, skirting, underlay) {
+  const items = [material.cost];
+  if (project.costs.underlay.on && underlay) items.push(underlay.cost);
+  if (project.costs.skirting.on) items.push(skirting.cost);
+  const known = items.filter(cost => cost !== null);
+  return { sum: known.reduce((a, b) => a + b, 0), complete: known.length === items.length, priced: known.length > 0 };
+}
+
 // Plain text for the clipboard: a bullet per item, a blank line between items.
 export function shoppingList(project, material, skirting, underlay) {
   const costs = project.costs;
   const entries = [];
-  const sums = [];
-  const price = value => {
-    if (value === null) return '';
-    sums.push(value);
-    return ', ' + formatMoney(value);
-  };
+  const price = value => value === null ? '' : ', ' + formatMoney(value);
   const kind = project.material === 'tiles' ? 'Płytki' : 'Panele';
   entries.push('• ' + kind + ': ' + decimal(material.withReserve) + ' m² (powierzchnia ' + decimal(material.area) + ' m² + zapas ' + material.reserve + '%)' + price(material.cost));
   if (costs.underlay.on && underlay) {
@@ -143,6 +148,7 @@ export function shoppingList(project, material, skirting, underlay) {
       + '\n  narożniki wewnętrzne: ' + skirting.inner + ', zewnętrzne: ' + skirting.outer + ', zaślepki: ' + skirting.caps);
   }
   const lines = ['Lista zakupów: ' + project.name, ...entries];
-  if (sums.length) lines.push('Razem: ' + formatMoney(sums.reduce((a, b) => a + b, 0)) + (sums.length < entries.length ? ' (bez pozycji bez ceny)' : ''));
+  const total = shoppingTotal(project, material, skirting, underlay);
+  if (total.priced) lines.push('Razem: ' + formatMoney(total.sum) + (total.complete ? '' : ' (bez pozycji bez ceny)'));
   return lines.join('\n\n');
 }

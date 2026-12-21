@@ -1,7 +1,7 @@
 import './style.css';
 import { bounds, containsObstacle, floorGeometry, planLayout, projectOntoEdge, rectangle, validRing, wallClearances } from './geometry.js';
 import { angles, groutSizes, newProject, patternLabels, recommendedReserve, reserveAdvice, reserveRange, templateGeometry, validateProject } from './project.js';
-import { formatMoney, formatNumber, materialCost, rolls, normalizeCosts, shoppingList, skirtingBoards, underlayCost } from './costs.js';
+import { formatMoney, formatNumber, materialCost, rolls, normalizeCosts, shoppingList, shoppingTotal, skirtingBoards, underlayCost } from './costs.js';
 import { importLibrary, lastProject, listProjects, removeFromLibrary, saveToLibrary, setActive } from './library.js';
 import { createPlanView, measured, rounded } from './view.js';
 import { showIcons } from './icons.js';
@@ -9,6 +9,7 @@ import { currentVariant, furniture, objectLabels, projectJoints, roomNote, valid
 import { createInstallation } from './installation.js';
 import { createShareLink, hasShareLink, isViewLink, readShareLink } from './share.js';
 import { createGuide } from './guide.js';
+import { createTooltips } from './tooltip.js';
 import { center, worldPoint } from './mounting.js';
 
 const $ = selector => document.querySelector(selector);
@@ -558,6 +559,14 @@ function renderCosts() {
   $('#ulResult').textContent = !underlay ? '—' : 'Powierzchnia ' + formatNumber(underlay.base) + ' m² + ' + underlay.reserve + '% = ' + formatNumber(underlay.area) + ' m²'
     + (underlay.mode === 'roll' ? '\nDo kupienia: ' + rolls(underlay.rolls) + ' po ' + formatNumber(underlay.rollArea) + ' m²' : '')
     + (underlay.cost !== null ? '\nKoszt: ' + formatMoney(underlay.cost) : '');
+  // The sum of everything on the shopping list, shown once the underlay or the skirting boards are ticked.
+  const extras = costs.skirting.on || costs.underlay.on;
+  $('#costGrand').hidden = !extras || !material;
+  if (extras && material) {
+    const total = shoppingTotal(project, material, skirting, underlay);
+    $('#costGrandLabel').textContent = total.complete || !total.priced ? 'Razem' : 'Razem (bez pozycji bez ceny)';
+    $('#costGrandValue').textContent = total.priced ? formatMoney(total.sum) : '—';
+  }
   $('#copyShopping').disabled = !material;
 }
 
@@ -1158,49 +1167,56 @@ settingsInputs.forEach(input => {
   });
 });
 
-// "Gotowe rozmiary": the list lives in this browser, not in the project. Every entry can be changed or deleted.
+// "Gotowe rozmiary": the list lives in this browser, not in the project. Every entry can be changed or deleted, and only the
+// sizes of the chosen material (panels or tiles) are listed.
 const presetsKey = 'planer-podlogi:presets';
 const defaultPresets = () => [
-  { id: 'panel-1380', name: 'Panel 1380 × 193 mm', material: 'panels', length: 1380, width: 193 },
+  { id: 'panel-1285', name: 'Standard 1285 × 192 mm', material: 'panels', length: 1285, width: 192 },
+  { id: 'panel-1380', name: 'Szeroka deska 1380 × 242 mm', material: 'panels', length: 1380, width: 242 },
+  { id: 'panel-1800', name: 'Długa deska 1800 × 190 mm', material: 'panels', length: 1800, width: 190 },
   { id: 'jodelka-630', name: 'Jodełka 630 × 126 mm', material: 'panels', length: 630, width: 126 },
-  { id: 'plytka-600', name: 'Płytka 600 × 600 mm', material: 'tiles', length: 600, width: 600 },
-  { id: 'plytka-1200', name: 'Płytka 600 × 1200 mm', material: 'tiles', length: 1200, width: 600 }
+  { id: 'plytka-600', name: 'Kwadrat 600 × 600 mm', material: 'tiles', length: 600, width: 600 },
+  { id: 'plytka-1200', name: 'Prostokąt 600 × 1200 mm', material: 'tiles', length: 1200, width: 600 },
+  { id: 'plytka-800', name: 'Duży kwadrat 800 × 800 mm', material: 'tiles', length: 800, width: 800 },
+  { id: 'plytka-deska', name: 'Deska gresowa 200 × 1200 mm', material: 'tiles', length: 1200, width: 200 }
 ];
+// The first version of the list had other built-in entries; they are dropped, entries the user added are kept.
+const retiredPresetIds = ['panel-1380', 'jodelka-630', 'plytka-600', 'plytka-1200'];
 const validPreset = preset => preset && typeof preset.id === 'string' && typeof preset.name === 'string' && preset.name.trim()
   && (preset.material === 'panels' || preset.material === 'tiles')
   && [preset.length, preset.width].every(size => Number.isInteger(size) && size >= 1 && size <= 20000);
 function loadPresets() {
   try {
     const stored = JSON.parse(localStorage.getItem(presetsKey));
-    if (Array.isArray(stored)) {
-      return stored.filter(validPreset).slice(0, 50)
+    const items = Array.isArray(stored) ? stored : stored?.version === 2 && Array.isArray(stored.items) ? stored.items : null;
+    if (items) {
+      const clean = items.filter(validPreset).slice(0, 50)
         .map(({ id, name, material, length, width }) => ({ id: id.slice(0, 40), name: name.trim().slice(0, 60), material, length, width }));
+      if (!Array.isArray(stored)) return clean;
+      const own = clean.filter(preset => !retiredPresetIds.includes(preset.id));
+      return [...defaultPresets(), ...own];
     }
   } catch { /* nothing stored yet, or unreadable: start from the defaults */ }
   return defaultPresets();
 }
 let presets = loadPresets(), activePreset;
 function savePresets() {
-  try { localStorage.setItem(presetsKey, JSON.stringify(presets)); } catch { toast('Nie udało się zapisać gotowych rozmiarów w tej przeglądarce.'); }
+  try { localStorage.setItem(presetsKey, JSON.stringify({ version: 2, items: presets })); } catch { toast('Nie udało się zapisać gotowych rozmiarów w tej przeglądarce.'); }
 }
 
 function renderPresets() {
   const settings = activeSettings();
-  const same = preset => preset.material === project.material && preset.length === settings.length && preset.width === settings.width;
-  const matching = presets.find(same);
-  if (matching && !(presets.find(p => p.id === activePreset) && same(presets.find(p => p.id === activePreset)))) activePreset = matching.id;
-  const current = presets.find(p => p.id === activePreset);
+  const shown = presets.filter(preset => preset.material === project.material);
+  const same = preset => preset.length === settings.length && preset.width === settings.width;
+  const active = shown.find(preset => preset.id === activePreset);
+  const matching = shown.find(same);
+  if (matching && !(active && same(active))) activePreset = matching.id;
+  const current = shown.find(preset => preset.id === activePreset);
+  if (!current) activePreset = undefined;
   const changed = Boolean(current) && !same(current);
-  const groups = [['panels', 'Panele'], ['tiles', 'Płytki']].flatMap(([material, label]) => {
-    const items = presets.filter(p => p.material === material);
-    if (!items.length) return [];
-    const group = document.createElement('optgroup');
-    group.label = label;
-    group.append(...items.map(p => new Option(p.name + (p === current && changed ? ' (zmieniony)' : ''), p.id)));
-    return [group];
-  });
   const select = $('#preset');
-  select.replaceChildren(new Option('Własny rozmiar', ''), ...groups);
+  select.replaceChildren(new Option('Własny rozmiar', ''),
+    ...shown.map(preset => new Option(preset.name + (preset === current && changed ? ' (zmieniony)' : ''), preset.id)));
   select.value = current ? current.id : '';
   $('#presetUpdate').hidden = !changed;
   $('#presetDelete').hidden = !current;
@@ -1208,10 +1224,9 @@ function renderPresets() {
 }
 
 $('#preset').addEventListener('change', () => {
-  const chosen = presets.find(p => p.id === $('#preset').value);
+  const chosen = presets.find(preset => preset.id === $('#preset').value);
   activePreset = chosen?.id;
   if (!chosen) return renderPresets();
-  project.material = chosen.material;
   Object.assign(activeSettings(), { length: chosen.length, width: chosen.width });
   recordEdit();
   syncInputs();
@@ -1229,15 +1244,15 @@ $('#presetSave').addEventListener('click', () => {
   renderPresets();
 });
 $('#presetUpdate').addEventListener('click', () => {
-  const current = presets.find(p => p.id === activePreset);
+  const current = presets.find(preset => preset.id === activePreset);
   if (!current) return;
   const settings = activeSettings();
-  Object.assign(current, { material: project.material, length: settings.length, width: settings.width });
+  Object.assign(current, { length: settings.length, width: settings.width });
   savePresets();
   renderPresets();
 });
 $('#presetDelete').addEventListener('click', () => {
-  presets = presets.filter(p => p.id !== activePreset);
+  presets = presets.filter(preset => preset.id !== activePreset);
   activePreset = undefined;
   savePresets();
   renderPresets();
@@ -1537,7 +1552,7 @@ svg.addEventListener('pointermove', event => {
   } else if (planTool && opening(planTool.type)) {
     const { x, y } = view.point(event);
     drawPlanning([x, y]);
-  } else if (planTool && planTool.points.length) {
+  } else if (planTool?.points.length) {
     drawPlanning(snapped(event));
   } else if (mode === 'measure' && measure.length === 1) {
     view.drawMeasure(measure, measurePoint(event));
@@ -1975,6 +1990,7 @@ function applyTheme(theme, save = false) {
 }
 $('#theme').addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true));
 
+createTooltips();
 showIcons();
 applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 syncInputs();

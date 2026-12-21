@@ -124,7 +124,7 @@ button.link { border: 0; color: var(--link); background: transparent; padding: 4
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
 }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.brand-logo { flex: none; width: 38px; height: 38px; border-radius: 10px; }
+.brand-logo { flex: none; box-sizing: border-box; width: 44px; height: 44px; padding: 3px; border-radius: 10px; background: #fff; object-fit: contain; }
 .brand-text { display: grid; gap: 1px; min-width: 0; }
 .brand-name { font-size: 1.035rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; white-space: nowrap; }
 /* Project name and save state under the app name. */
@@ -164,7 +164,12 @@ main { max-width: 1730px; padding: 16px clamp(16px, 3.2vw, 48px) 36px; margin: 0
 /* Left column: the plan with the four figures under it; the side panel runs along the whole height. */
 .main-column { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 0; }
 #workspaceSummary { flex: none; }
-.canvas-card { overflow: hidden; border-radius: var(--radius); background: var(--workbench); color: #f6f7fb; }
+.canvas-card { overflow: hidden; border-radius: var(--radius); background: var(--workbench); color: #f6f7fb; container-type: inline-size; }
+/* When the plan gets narrow the tool names would be cut off: only the active tool keeps its name. */
+@container (max-width: 780px) {
+  .tool-label { display: none; }
+  .canvas-tools .tool.active .tool-label { display: inline; }
+}
 .canvas-top {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px;
   border-bottom: 1px solid var(--chrome-line); background: var(--chrome);
@@ -186,27 +191,15 @@ main { max-width: 1730px; padding: 16px clamp(16px, 3.2vw, 48px) 36px; margin: 0
 .mode-info button { min-height: 34px; padding: 4px 14px; font-size: .8125rem; }
 .mode-info button:not(.primary) { background: #303b4e; border-color: #43516a; color: #fff; }
 .snap-chip { padding: 5px 11px; border: 1px solid #394251; border-radius: 999px; background: #1a202a; }
-/* Tooltip for any control with data-tip, styled like the toolbar tooltips (replaces the native title bubble). */
+/* Tooltips: the text comes from data-tip and is drawn by src/tooltip.js in the top layer, so nothing clips it. */
 [data-tip] { position: relative; }
-[data-tip]::after {
-  content: attr(data-tip); position: absolute; z-index: 6; right: 0; bottom: calc(100% + 8px);
-  width: max-content; max-width: min(230px, calc(100vw - 54px)); padding: 8px 10px;
+#tooltip {
+  position: fixed; inset: auto; margin: 0; overflow: visible; max-width: min(260px, calc(100vw - 16px)); padding: 8px 10px;
   color: #f0f7ff; background: #1a202a; border: 1px solid #52647c; border-radius: 8px;
-  font-size: .875rem; font-weight: 400; line-height: 1.35; letter-spacing: 0; text-align: left; white-space: normal;
-  visibility: hidden; pointer-events: none;
+  font-size: .875rem; font-weight: 400; line-height: 1.35; letter-spacing: 0; text-align: left; pointer-events: none;
 }
-[data-tip]:focus-visible::after { visibility: visible; }
-@media (hover: hover) { [data-tip]:hover::after { visibility: visible; } }
-.canvas-top [data-tip]::after, .actions [data-tip]::after, .welcome [data-tip]::after, .project-name[data-tip]::after { top: calc(100% + 8px); bottom: auto; }
-.project-line [data-tip]::after { left: 0; right: auto; }
-.map-tools [data-tip]::after { top: 50%; bottom: auto; right: calc(100% + 8px); transform: translateY(-50%); }
-.tool-tip {
-  position: absolute; top: calc(100% + 6px); right: 0; width: max-content; max-width: min(230px, calc(100vw - 54px));
-  padding: 8px 10px; color: #f0f7ff; background: #1a202a; border: 1px solid #52647c;
-  border-radius: 8px; visibility: hidden; pointer-events: none; text-align: left; font-weight: 400;
-}
-.canvas-tools .tool:focus-visible .tool-tip { visibility: visible; }
-@media (hover: hover) { .canvas-tools .tool:hover .tool-tip { visibility: visible; } }
+/* The toolbar buttons keep their description for screen readers only; sighted users get the same text as a tooltip. */
+.tool-tip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tool { min-height: 34px; min-width: 38px; padding: 5px; background: transparent; border-color: transparent; color: #dae0ea; }
 .tool:hover { background: #323c4d; }
 .tool.active { background: #293d59; color: #a6d1ff; border-color: #466990; }
@@ -337,7 +330,7 @@ details[open] .split { margin-top: 9px; }
 .stat-icon { width: 32px; height: 32px; color: var(--link); background: var(--blue-soft); border-radius: 8px; }
 .stat-icon.amber { color: var(--amber-text); background: var(--amber-bg); }
 .stats h2 { font-size: .8125rem; color: var(--muted); font-weight: 600; }
-.stats strong { display: block; font-size: clamp(1.225rem, 2.2vw, 1.7rem); line-height: 1.2; margin-top: 3px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.stats strong { display: block; font-size: clamp(1.1rem, 1.7vw, 1.5rem); white-space: nowrap; line-height: 1.2; margin-top: 3px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .stats small { display: block; margin-top: 3px; color: var(--muted); font-size: .75rem; }
 .stats .reserve { color: var(--text); font-weight: 600; }
 /* The warnings card is a button: it highlights the panels with a warning on the plan. */
@@ -404,7 +397,7 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
 #toast { display: none; position: fixed; z-index: 3; inset: auto 16px 16px auto; max-width: min(90vw, 450px); background: #222834; color: #fff; padding: 10px 15px; border-radius: 8px; font-size: .875rem; }
 #toast.visible { display: block; }
 
-@media (min-width: 931px) {
+@media (min-width: 1201px) {
   /* The plan takes the height of the window; the side panel scrolls on its own. */
   .workspace:not(.is-large) { align-items: stretch; height: clamp(620px, calc(100vh - 104px), 1400px); height: clamp(620px, calc(100dvh - 104px), 1400px); }
   .workspace:not(.is-large) .canvas-card { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
@@ -415,13 +408,14 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
     padding: 0 6px 0 0; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent;
   }
 }
-@media (max-width: 930px) {
+@media (max-width: 1200px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
-  /* Phones and tablets: plan, settings, then the four figures. */
+  /* Narrow windows: the plan on the full width, the settings in one column, then the four figures as a 2 x 2 grid. */
   .main-column { display: contents; }
   .settings { order: 1; }
   #workspaceSummary { order: 2; }
-  .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .workspace:not(.is-large) .settings, .workspace:not(.is-large) #workspaceSummary { width: min(100%, 900px); margin-inline: auto; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
   .topbar-inner { flex-wrap: wrap; row-gap: 8px; }
@@ -620,3 +614,6 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
 .preview-bar .pill { margin-left: 0; background: rgba(59, 130, 246, .2); color: #bfdbfe; }
 .preview-bar button { min-height: 34px; padding: 4px 14px; font-size: .8125rem; }
 .preview-bar button:not(.primary) { background: #303b4e; border-color: #43516a; color: #fff; }
+/* Total of the shopping list, same look as "Koszt z zapasem" */
+.cost-grand { padding: 12px 14px; }
+.cost-grand .total { padding-top: 0; border-top: 0; }

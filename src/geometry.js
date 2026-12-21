@@ -192,7 +192,7 @@ function rowTiles(surface, box, y, start, row, settings) {
 }
 
 function rectangularEnd(piece, side, width, length) {
-  if (!piece || !piece.cut || Math.abs(piece.width - width) > epsilon) return false;
+  if (!piece?.cut || Math.abs(piece.width - width) > epsilon) return false;
   if (Math.abs(piece.area - piece.length * width) > 0.01) return false;
   const x = side === 'left' ? piece.tile.x : piece.tile.x + length;
   return Math.abs(piece.box[side] - x) < epsilon;

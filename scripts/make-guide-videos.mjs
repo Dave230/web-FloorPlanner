@@ -52,7 +52,7 @@ async function createScene() {
   await page.evaluateOnNewDocument(() => {
     localStorage.setItem('planer-podlogi:guide-seen', '1');
     localStorage.setItem('planer-podlogi:welcome-hidden', '1');
-    HTMLAnchorElement.prototype.click = function () {}; // no real downloads while recording
+    HTMLAnchorElement.prototype.click = () => {}; // no real downloads while recording
   });
   await page.goto(base, { waitUntil: 'networkidle0' });
   await page.evaluate(() => {
