@@ -9,6 +9,7 @@ const steps = [
     items: [
       ['Szablon rzutu', 'wybierz prostokąt, literę L, L z filarem albo poddasze. Możesz też kliknąć „Rysuj obrys” i wskazać narożniki własnego pomieszczenia.'],
       ['Wymiary', 'włącz „Edytuj obrys” na pasku nad rzutem i przeciągnij ścianę lub narożnik. Dokładne liczby wpiszesz w „Współrzędne”.'],
+      ['Miarka', 'narzędzie na pasku nad rzutem: kliknij dwa punkty, żeby zobaczyć odległość oraz jej część poziomą i pionową. Przyciąga do narożników i niczego nie zmienia w projekcie.'],
       ['Pasek nad rzutem', 'ma narzędzia, „Cofnij” i „Ponów” oraz legendę kolorów. Podczas rysowania i edycji pokazuje podpowiedź, „Anuluj (Esc)”, „Zakończ” i przełącznik „Przyciągaj do 50 mm”: po jego wyłączeniu punkty ustawiasz co 1 mm.'],
       ['Przeszkody', '„Przeszkoda” (filar, kominek, wyspa) jest omijana przez układ. Odległości od ścian widać na liście pod rzutem.'],
       ['Skosy', '„Dodaj skos” zaznacza strefę pod skosem dachu. To tylko oznaczenie, więc nie zmienia powierzchni ani docinków.'],
@@ -21,6 +22,7 @@ const steps = [
     lead: 'W sekcji „Panele i układ” wpisujesz rozmiar elementu, wybierasz wzór i kierunek. Rzut przelicza się przy każdej zmianie.',
     items: [
       ['Rozmiar', 'długość i szerokość panela w mm oraz dylatacja przy ścianach. Przełącznik „Płytki” zamienia dylatację na fugę (1–4 mm).'],
+      ['Gotowe rozmiary', 'lista nad polami wpisuje popularne wymiary (panel 1380 × 193, jodełka 630 × 126, płytki 600 × 600 i 600 × 1200). Wartości zmienisz od razu w polach, „Zapisz jako…” dodaje własny rozmiar, a „Zapisz zmiany” i „Usuń” poprawiają lub usuwają wybrany.'],
       ['Wzór', 'Prosty (przesunięcie rzędów: ekonomiczne, cegiełka 1/2 albo schodkowe 1/3), Jodełka, Chevron (końce cięte pod 45° lub 60°) i Koszyk (bloki po 2–6 elementów, długość musi być wielokrotnością szerokości).'],
       ['Kierunek', 'obraca cały układ (0°, 90° lub 45°, a w jodełce 45°, 90° lub 135°). Jodełka ma też odbicie lustrzane.'],
       ['Rozmieszczenie', '„Przesuń układ” na pasku nad rzutem przeciąga cały wzór po rzucie. Dokładne przesunięcie X/Y i minimalne długości docinków ustawisz w „Docinki i przesunięcie układu”.'],
@@ -44,6 +46,7 @@ const steps = [
     title: 'Pomiary, wyposażenie i warianty',
     lead: 'Sekcja „Elementy i montaż” zbiera narzędzia do dopracowania rzutu przed układaniem.',
     items: [
+      ['Koszty i zapas', 'wpisz cenę za m², a suwak zapasu (zalecany: 7% dla prostego układu, 12% dla pozostałych) pokaże koszt netto i z zapasem. W sekcjach „Listwy przypodłogowe” i „Podkład” policzysz resztę zakupów, a „Kopiuj listę zakupów” wrzuca do schowka gotową listę.'],
       ['Zapis', 'projekt zapisuje się sam w tej przeglądarce. Przy nazwie widać zieloną kropkę i „zapisano” albo pomarańczową i „niezapisano”.'],
       ['Cofnij i ponów', 'strzałki na pasku nad rzutem albo Ctrl+Z i Ctrl+Y.'],
       ['Warianty układu', 'zapisz kilka układów tego samego rzutu i porównaj w tabeli materiał, odpad i ostrzeżenia.'],
@@ -66,7 +69,7 @@ const steps = [
       ['Postęp', 'odhaczaj „Zamontowany” przy kolejnych elementach. Zaznaczenia zapisują się w projekcie.'],
       ['PDF', 'duży rzut na pierwszej stronie A4, powiększone fragmenty, karty docinków i stopka z numerami stron.'],
       ['CSV i SVG', 'lista elementów do Excela oraz rzut z numerami w rzeczywistych milimetrach.'],
-      ['Udostępnianie', 'przycisk „Udostępnij” w górnym menu kopiuje link z całym projektem, a „Eksportuj” zapisuje plik JSON.']
+      ['Udostępnianie', '„Udostępnij” w górnym menu daje dwa linki: do podglądu (rzut w pełnym ekranie, bez panelu bocznego, z przyciskiem „Instrukcja montażu”, a po zmianie odbiorca dostaje własną kopię) i do edycji. „Eksportuj” zapisuje plik JSON.']
     ]
   }
 ];

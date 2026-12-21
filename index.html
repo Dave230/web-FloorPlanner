@@ -27,7 +27,13 @@
       <div class="actions">
         <div class="top-tools"><button id="openGuide" class="icon-only" data-tip="Jak używać: krótka instrukcja obsługi" aria-label="Jak używać"><span data-icon="info"></span></button><button id="theme" type="button" class="icon-only" data-tip="Ciemny motyw" aria-label="Ciemny motyw"><span data-icon="moon"></span></button></div>
         <button id="openProjects"><span data-icon="folder"></span> Projekty</button>
-        <button id="share" data-tip="Skopiuj link z całym projektem"><span data-icon="link"></span> Udostępnij</button>
+        <div class="share-wrap">
+          <button id="share" aria-haspopup="true" aria-expanded="false" aria-controls="shareMenu"><span data-icon="link"></span> Udostępnij</button>
+          <div id="shareMenu" class="share-menu" role="menu" hidden>
+            <button type="button" role="menuitem" id="shareView"><strong>Link do podglądu</strong><small>Odbiorca ogląda rzut i instrukcję montażu. Nic nie przesunie przypadkiem.</small></button>
+            <button type="button" role="menuitem" id="shareEdit"><strong>Link do edycji</strong><small>Odbiorca dostaje własną kopię projektu do zmian.</small></button>
+          </div>
+        </div>
         <button id="export"><span data-icon="export"></span> Eksportuj</button>
         <button id="save" class="primary"><span data-icon="save"></span> Zapisz projekt</button>
       </div>
@@ -42,6 +48,7 @@
       </div>
     </aside>
     <div class="workspace" id="workspace">
+      <div class="main-column" id="mainColumn">
       <section class="canvas-card" aria-labelledby="planHeading">
         <h2 id="planHeading" class="visually-hidden">Rzut podłogi</h2>
         <div class="canvas-top">
@@ -49,6 +56,7 @@
             <button type="button" class="tool active" data-mode="inspect" aria-label="Wskaż panel" aria-describedby="inspectTip"><span data-icon="cursor"></span><span class="tool-label">Wybierz</span><span class="tool-tip" id="inspectTip" role="tooltip">Sprawdź wymiary, numer rzędu i ostrzeżenia.</span></button>
             <button type="button" class="tool" data-mode="pan" aria-label="Przesuń widok" aria-describedby="panTip"><span data-icon="hand"></span><span class="tool-label">Przesuń widok</span><span class="tool-tip" id="panTip" role="tooltip">Przeciągnij widok bez zmiany układu.</span></button>
             <button type="button" class="tool" data-mode="move" aria-label="Przesuń układ paneli" aria-describedby="moveTip"><span data-icon="move"></span><span class="tool-label">Przesuń układ</span><span class="tool-tip" id="moveTip" role="tooltip">Przesuń wzór względem ścian i przelicz docinki.</span></button>
+            <button type="button" class="tool" data-mode="measure" aria-label="Miarka" aria-describedby="measureTip"><span data-icon="ruler"></span><span class="tool-label">Miarka</span><span class="tool-tip" id="measureTip" role="tooltip">Sprawdź dowolną odległość na rzucie. Niczego nie zmienia w projekcie.</span></button>
             <button type="button" class="tool" data-mode="edit" aria-label="Przesuń wierzchołek obrysu" aria-describedby="editTip"><span data-icon="nodes"></span><span class="tool-label">Edytuj obrys</span><span class="tool-tip" id="editTip" role="tooltip">Edytuj narożniki, ściany, skosy i przeszkody.</span></button>
             <button type="button" class="tool" id="toggleSidebar" data-tip="Ukryj panel z ustawieniami" aria-label="Ukryj panel z ustawieniami" aria-controls="settingsSidebar" hidden><span data-icon="sidebar"></span></button>
           </div>
@@ -58,6 +66,11 @@
           </div>
           <label class="snap snap-chip" id="snapChip" hidden data-tip="Przyciąganie do siatki 50 mm: podczas rysowania i przeciągania punkty ustawiają się co 50 mm. Wyłącz, aby ustawiać je co 1 mm."><input id="snap" type="checkbox" checked> Przyciągaj do 50 mm</label>
           <div class="top-info" id="legendInfo">
+            <div class="preview-bar" id="previewBar" hidden>
+              <span class="pill">Podgląd</span>
+              <button type="button" id="previewInstruction">Instrukcja montażu</button>
+              <button type="button" id="previewEdit" class="primary">Edytuj kopię</button>
+            </div>
             <div class="legend"><span><i class="swatch plank" id="materialSwatch"></i><span id="materialLegend">Panel</span></span><span><i class="swatch trim"></i>Docinka</span><span><i class="swatch warn"></i>Ostrzeżenie</span><span><i class="swatch obstacle"></i>Przeszkoda</span><span id="slopeLegend" hidden><i class="swatch slope"></i>Skos</span></div>
             <label class="snap" id="rulersLabel" hidden><input id="showRulers" type="checkbox" checked> Pomiary</label>
           </div>
@@ -86,6 +99,7 @@
             <g id="clearanceLayer"></g>
             <g id="editLayer"></g>
             <g id="slopeEditLayer"></g>
+            <g id="measureLayer"></g>
           </svg>
           <div id="planMenu" class="plan-menu" hidden><button id="planAction" type="button"></button></div>
           <div id="zoomTools" class="zoom-tools">
@@ -111,6 +125,16 @@
           <button type="button" id="deleteSlope">Usuń skos</button>
         </form>
       </section>
+          <div id="workspaceSummary">
+    <p id="layoutMessage" class="layout-message" role="status" hidden></p>
+    <section class="stats" aria-label="Podsumowanie materiału">
+      <div><span class="stat-icon" data-icon="area"></span><div><h2>Powierzchnia netto</h2><strong id="area">—</strong><small>Bez przeszkód</small></div></div>
+      <div><span class="stat-icon" data-icon="floor"></span><div><h2 id="neededTitle">Panele do kupienia</h2><strong id="needed">—</strong><small id="reuse">Szacunek bez zapasu</small></div></div>
+      <div><span class="stat-icon" data-icon="cut"></span><div><h2>Szacowany odpad</h2><strong id="waste">—</strong><small>Udział w kupionym materiale</small><small id="reserve" class="reserve"></small></div></div>
+      <button type="button" id="showWarnings" class="stat-button" aria-pressed="false"><span class="stat-icon amber" data-icon="warning"></span><div><h2 id="warningsTitle">Panele z ostrzeżeniem</h2><strong id="warnings">—</strong><small id="warningsDetail">Wymiary lub mijanka</small><small id="warningsAction" class="stat-action">Kliknij, aby podświetlić na rzucie</small></div></button>
+    </section>
+    </div>
+      </div>
       <aside class="settings" id="settingsSidebar" aria-label="Ustawienia projektu">
         <section class="settings-card">
           <div class="section-title"><span data-icon="plan"></span><h2>Pomieszczenie</h2></div>
@@ -128,6 +152,16 @@
             <div class="segmented material-switch" role="group" aria-label="Materiał podłogi">
               <button type="button" data-material="panels">Panele</button><button type="button" data-material="tiles">Płytki</button>
             </div>
+          </div>
+          <div class="preset-box">
+            <label>Gotowe rozmiary<select id="preset" aria-describedby="presetHint"></select></label>
+            <div class="preset-actions">
+              <button type="button" id="presetSave" data-tip="Zapisz bieżące wymiary jako nowy gotowy rozmiar">Zapisz jako…</button>
+              <button type="button" id="presetUpdate" hidden data-tip="Zapisz zmienione wymiary w wybranym gotowym rozmiarze">Zapisz zmiany</button>
+              <button type="button" id="presetDelete" hidden data-tip="Usuń wybrany gotowy rozmiar z listy">Usuń</button>
+            </div>
+            <small class="hint" id="presetHint">Wybór wpisuje długość i szerokość. Wartości możesz zmienić od razu w polach poniżej.</small>
+            <button type="button" class="link" id="presetReset" hidden>Przywróć domyślne rozmiary</button>
           </div>
           <div class="split">
             <label>Długość <span class="unit"><input data-key="length" type="number" min="1" max="20000" step="1" required><span>mm</span></span></label>
@@ -159,6 +193,47 @@
             <button id="resetOffset" class="link">Wyzeruj przesunięcie</button>
           </details>
         </section>
+        <section class="settings-card costs-card" aria-labelledby="costsHeading">
+          <div class="section-title"><span data-icon="cost"></span><h2 id="costsHeading">Koszty i zapas</h2><span class="pill" id="costReservePill">+12%</span></div>
+          <label>Cena za m² <span class="unit"><input id="costPrice" type="number" min="0" max="1000000" step="0.01" inputmode="decimal" placeholder="np. 189"><span>zł/m²</span></span></label>
+          <div class="reserve-field">
+            <label for="costReserve">Zapas materiału</label>
+            <input id="costReserve" type="range" min="0" max="30" step="1">
+            <small class="hint" id="costReserveHint"></small>
+            <button type="button" class="link" id="costReserveReset" hidden>Przywróć zalecany</button>
+          </div>
+          <dl class="cost-summary" aria-live="polite">
+            <div><dt id="costAreaLabel">Powierzchnia netto</dt><dd id="costArea">—</dd></div>
+            <div><dt>Koszt netto</dt><dd id="costNet">—</dd></div>
+            <div><dt id="costWithReserveLabel">Z zapasem</dt><dd id="costWithReserve">—</dd></div>
+            <div class="total"><dt>Koszt z zapasem</dt><dd id="costTotal">—</dd></div>
+          </dl>
+          <details id="skirtingBox">
+            <summary>Listwy przypodłogowe</summary>
+            <label class="check-field"><input id="skOn" type="checkbox"> Dodaj do listy zakupów</label>
+            <div class="split">
+              <label>Długość listwy<span class="unit"><input id="skLength" type="number" min="100" max="10000" step="10"><span>mm</span></span></label>
+              <label>Zapas na cięcia 45°<span class="unit"><input id="skCut" type="number" min="0" max="100" step="1"><span>%</span></span></label>
+            </div>
+            <label>Cena za sztukę<span class="unit"><input id="skPrice" type="number" min="0" max="1000000" step="0.01" inputmode="decimal"><span>zł/szt.</span></span></label>
+            <p class="cost-result" id="skResult"></p>
+          </details>
+          <details id="underlayBox">
+            <summary>Podkład</summary>
+            <label class="check-field"><input id="ulOn" type="checkbox"> Dodaj do listy zakupów</label>
+            <div class="split">
+              <label>Powierzchnia<select id="ulBasis"><option value="net">Netto</option><option value="gross">Brutto (z przeszkodami)</option></select></label>
+              <label>Zapas na zakład<span class="unit"><input id="ulReserve" type="number" min="0" max="100" step="1"><span>%</span></span></label>
+            </div>
+            <div class="split">
+              <label>Cena<select id="ulMode"><option value="area">za m²</option><option value="roll">za rolkę</option></select></label>
+              <label>Kwota<span class="unit"><input id="ulPrice" type="number" min="0" max="1000000" step="0.01" inputmode="decimal"><span>zł</span></span></label>
+            </div>
+            <label id="ulRollField">Metraż rolki<span class="unit"><input id="ulRoll" type="number" min="0.1" max="1000" step="0.1"><span>m²</span></span></label>
+            <p class="cost-result" id="ulResult"></p>
+          </details>
+          <button type="button" id="copyShopping">Kopiuj listę zakupów</button>
+        </section>
         <section class="settings-card" aria-labelledby="optimizerHeading">
           <div class="section-title"><span data-icon="move"></span><h2 id="optimizerHeading">Optymalizacja układu</h2></div>
           <button type="button" id="choosePriorities" aria-pressed="false">Wybierz ważne ściany</button>
@@ -183,15 +258,6 @@
           <button type="button" id="openInstallation" class="primary">Instrukcja montażu</button>
         </section>
       </aside>
-    </div>
-    <div id="workspaceSummary">
-    <p id="layoutMessage" class="layout-message" role="status" hidden></p>
-    <section class="stats" aria-label="Podsumowanie materiału">
-      <div><span class="stat-icon" data-icon="area"></span><div><h2>Powierzchnia netto</h2><strong id="area">—</strong><small>Bez przeszkód</small></div></div>
-      <div><span class="stat-icon" data-icon="floor"></span><div><h2 id="neededTitle">Panele do kupienia</h2><strong id="needed">—</strong><small id="reuse">Szacunek bez zapasu</small></div></div>
-      <div><span class="stat-icon" data-icon="cut"></span><div><h2>Szacowany odpad</h2><strong id="waste">—</strong><small>Udział w kupionym materiale</small><small id="reserve" class="reserve"></small></div></div>
-      <button type="button" id="showWarnings" class="stat-button" aria-pressed="false"><span class="stat-icon amber" data-icon="warning"></span><div><h2 id="warningsTitle">Panele z ostrzeżeniem</h2><strong id="warnings">—</strong><small id="warningsDetail">Wymiary lub mijanka</small><small id="warningsAction" class="stat-action">Kliknij, aby podświetlić na rzucie</small></div></button>
-    </section>
     </div>
   </main>
   <footer class="site-footer">

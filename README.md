@@ -11,7 +11,7 @@ Repozytorium: [github.com/Dave230/web-FloorPlanner](https://github.com/Dave230/w
 - **Wynik od razu:** powierzchnia, liczba elementów, odpad i liczba docinków widać nad rzutem, a ostrzeżenia o zbyt krótkich lub wąskich docinkach przy każdym elemencie.
 - **Optymalizacja:** wskazujesz ważne ściany lub strefy i symetrię, a aplikacja szuka przesunięcia układu z mniejszą liczbą problematycznych docinków.
 - **Instrukcja montażu:** numerowany rzut z lupą, karty docinków z wymiarami i mapką miejsca, odhaczanie postępu oraz eksport do PDF, CSV i SVG.
-- **Udostępnianie:** przycisk „Udostępnij” kopiuje link z całym projektem w adresie. Dane nie trafiają na żaden serwer.
+- **Udostępnianie:** przycisk „Udostępnij” daje dwa linki z całym projektem w adresie: do podglądu (pełny ekran, bez panelu bocznego, tryb „Przesuń widok”, przycisk do instrukcji montażu) i do edycji (odbiorca dostaje kopię). Dane nie trafiają na żaden serwer.
 - **Biblioteka projektów:** automatyczny zapis w przeglądarce (IndexedDB), warianty układu do porównania, import i eksport do JSON.
 
 ## Jak używać
@@ -41,12 +41,15 @@ Przy pierwszej wizycie otwiera się okno „Jak używać” z pięcioma krokami:
 - **CSV:** lista elementów (numer, rząd, wymiary, docinek, środek, stan). Separator średnik, przecinek dziesiętny i BOM, więc polski Excel otwiera plik poprawnie.
 - **SVG:** rzut z numerami w rzeczywistych milimetrach, z wbudowanymi stylami.
 - **Lupa:** na ekranie przybliżasz rzut kółkiem myszy lub przyciskami, przeciągasz go myszą, a dwuklik pokazuje całość. Przycisk „Pokaż na rzucie” na karcie przybliża dany element.
-- **Link:** projekt jest kompresowany i zapisany w części adresu po `#`. Po otwarciu linku aplikacja pyta, czy wczytać go jako nową kopię. Link to migawka, a postęp montażu się nie przenosi.
+- **Link:** projekt jest kompresowany i zapisany w części adresu po `#`. Po otwarciu linku do edycji aplikacja pyta, czy wczytać go jako nową kopię. Link do podglądu kończy się dopiskiem `&view=1` i otwiera projekt bez pytań, w pełnym ekranie. Link to migawka, a postęp montażu się nie przenosi.
 
 Numeracja idzie rzędami od punktu startowego. Żeby zacząć montaż od konkretnego panela (nie musi być cały), kliknij go na rzucie i wybierz „Zacznij stąd”. Numeracja i kolejność kart zaczną się od niego, a układ się nie zmieni. Znacznik „Start montażu” da się ukryć albo usunąć w „Pomiary i oznaczenia”. Kąty na kartach opisują krawędzie względem osi elementu i nie są ustawieniem piły. Kolejność zatrzaskiwania sprawdź w instrukcji producenta.
 
 ## Pozostałe funkcje
 
+- **Koszty i zapas:** cena za m², suwak zapasu (domyślnie 7% dla prostego układu i 12% dla pozostałych) oraz koszt netto i z zapasem. Do tego listwy przypodłogowe (obwód ścian i przeszkód minus drzwi, zapas na cięcia 45°, narożniki i zaślepki), podkład (z powierzchni netto lub brutto, cena za m² albo za rolkę) i przycisk „Kopiuj listę zakupów”. Ceny są puste, dopóki ich nie wpiszesz. Dane zapisują się w projekcie.
+- **Gotowe rozmiary:** lista popularnych wymiarów nad polami Długość i Szerokość (panel 1380 × 193, jodełka 630 × 126, płytki 600 × 600 i 600 × 1200). Każdy można zmienić, usunąć albo dodać własny. Lista jest w przeglądarce, nie w projekcie.
+- **Miarka:** dwa kliknięcia pokazują odległość oraz jej część poziomą i pionową. Przyciąga do narożników i niczego nie zapisuje w projekcie.
 - **Pasek nad rzutem:** narzędzia (Wybierz, Przesuń widok, Przesuń układ, Edytuj obrys), Cofnij i Ponów oraz legenda kolorów. Podczas rysowania i edycji pasek pokazuje podpowiedź, „Anuluj (Esc)”, „Zakończ” i przełącznik przyciągania do siatki 50 mm (po wyłączeniu punkty ustawiasz co 1 mm).
 - **Motyw:** jasny i ciemny, przełącznik w górnym menu. Bez wyboru działa ustawienie systemu.
 - **Zapis:** projekt zapisuje się sam w przeglądarce, a przy nazwie widać „zapisano” (zielona kropka) albo „niezapisano” (pomarańczowa).
@@ -86,7 +89,7 @@ npm run guide:videos          # wszystkie kroki (około 2–3 minut na krok)
 npm run guide:videos -- 3     # tylko krok 3
 ```
 
-Skrypt szuka Edge lub Chrome w typowych miejscach. Własną ścieżkę podaj w zmiennej `CHROME_PATH`. Scenariusze są w `scripts/make-guide-videos.mjs`. Po nagraniu zbuduj aplikację jeszcze raz, żeby nowe pliki trafiły do `dist`.
+Logo i ikony w `public/` (logo, favicon, ikona dla iPhone'a) powstają z `assets/logo-source.jpg` poleceniem `npm run icons`. Oba skrypty szukają Edge lub Chrome w typowych miejscach. Własną ścieżkę podaj w zmiennej `CHROME_PATH`. Scenariusze są w `scripts/make-guide-videos.mjs`. Po nagraniu zbuduj aplikację jeszcze raz, żeby nowe pliki trafiły do `dist`.
 
 ## Struktura
 
@@ -95,7 +98,7 @@ Skrypt szuka Edge lub Chrome w typowych miejscach. Własną ścieżkę podaj w z
 | `src/app.js` | interfejs, stan projektu, historia, biblioteka, link do udostępnienia |
 | `src/geometry.js` | obrys, dylatacje, układanie wzorów i docinki |
 | `src/optimizer.js`, `src/optimizer-worker.js` | wyszukiwanie lepszego przesunięcia układu (w tle) |
-| `src/project.js`, `src/planning.js` | model i walidacja projektu, znaczniki rzutu, warianty |
+| `src/project.js`, `src/planning.js`, `src/costs.js` | model i walidacja projektu, znaczniki rzutu, warianty, koszty i lista zakupów |
 | `src/view.js`, `src/style.css`, `src/icons.js` | rysowanie rzutu i wygląd |
 | `src/installation.js`, `src/mounting.js` | okno instrukcji montażu, numeracja, rysunki docinków |
 | `src/pdf.js`, `src/exports.js`, `src/share.js` | PDF, CSV i SVG, link do udostępnienia |

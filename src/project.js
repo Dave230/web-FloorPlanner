@@ -1,5 +1,6 @@
 import { rectangle, validRing } from './geometry.js';
 import { normalizePlanning } from './planning.js';
+import { defaultCosts, normalizeCosts } from './costs.js';
 
 export const groutSizes = [1, 1.5, 2, 2.5, 3, 3.5, 4];
 
@@ -77,6 +78,7 @@ export function newProject() {
     material: 'panels',
     wallPriorities: [],
     planning: normalizePlanning(null, validSettings, 0),
+    costs: defaultCosts(),
     tileSettings: defaultTiles(),
     settings: {
       length: 630, width: 126, gap: 12, minCut: 300, minWidth: 50, minJoint: 300,
@@ -89,9 +91,20 @@ export const patternLabels = { straight: 'Prosty', herringbone: 'Jodełka', chev
 
 // Spare material to add to the estimate: more for layouts with many cuts (diagonal, herringbone, chevron,
 // basket) and for floors with slopes, less for a plain straight layout.
-export function reserveAdvice(settings, hasSlopes) {
+export function reserveRange(settings, hasSlopes) {
   const plain = settings.pattern === 'straight' && settings.angle !== 45 && !hasSlopes;
-  return plain ? '5–10%' : '10–15%';
+  return plain ? [5, 10] : [10, 15];
+}
+
+export function reserveAdvice(settings, hasSlopes) {
+  const [low, high] = reserveRange(settings, hasSlopes);
+  return low + '–' + high + '%';
+}
+
+// The value the "Koszty i zapas" slider starts from: the middle of the recommended range, rounded down (7% or 12%).
+export function recommendedReserve(settings, hasSlopes) {
+  const [low, high] = reserveRange(settings, hasSlopes);
+  return Math.floor((low + high) / 2);
 }
 
 export function angles(pattern) {
@@ -174,6 +187,7 @@ export function validateProject(source) {
     slopes: source.slopes ?? [],
     template: ['rectangle', 'l', 'pillar', 'attic'].includes(source.template) ? source.template : 'custom',
     snap: source.snap !== false,
+    costs: normalizeCosts(source.costs),
     material: source.material === 'tiles' ? 'tiles' : 'panels',
     tileSettings: source.tileSettings
       ? { ...source.tileSettings, mirror: source.tileSettings.mirror === true, cutAngle: source.tileSettings.cutAngle === 60 ? 60 : 45 }

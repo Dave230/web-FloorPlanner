@@ -1,12 +1,13 @@
 import './style.css';
 import { bounds, containsObstacle, floorGeometry, planLayout, projectOntoEdge, rectangle, validRing, wallClearances } from './geometry.js';
-import { angles, groutSizes, newProject, patternLabels, reserveAdvice, templateGeometry, validateProject } from './project.js';
+import { angles, groutSizes, newProject, patternLabels, recommendedReserve, reserveAdvice, reserveRange, templateGeometry, validateProject } from './project.js';
+import { formatMoney, formatNumber, materialCost, rolls, normalizeCosts, shoppingList, skirtingBoards, underlayCost } from './costs.js';
 import { importLibrary, lastProject, listProjects, removeFromLibrary, saveToLibrary, setActive } from './library.js';
 import { createPlanView, measured, rounded } from './view.js';
 import { showIcons } from './icons.js';
 import { currentVariant, furniture, objectLabels, projectJoints, roomNote, validPoint, variantLayout } from './planning.js';
 import { createInstallation } from './installation.js';
-import { createShareLink, hasShareLink, readShareLink } from './share.js';
+import { createShareLink, hasShareLink, isViewLink, readShareLink } from './share.js';
 import { createGuide } from './guide.js';
 import { center, worldPoint } from './mounting.js';
 
@@ -22,7 +23,7 @@ const coordinates = $('#vertices');
 const planMenu = $('#planMenu');
 const planAction = $('#planAction');
 const workspace = $('#workspace');
-const main = workspace.parentElement;
+const mainColumn = $('#mainColumn');
 const sidebar = $('#settingsSidebar');
 const summary = $('#workspaceSummary');
 const toggleWorkspace = $('#toggleWorkspace');
@@ -40,6 +41,7 @@ const groutSelect = $('#grout');
 groutSelect.replaceChildren(...groutSizes.map(size => new Option(measured(size) + ' mm', size)));
 let optimization, worker, preview;
 let planTool, editedMark;
+let measure = []; // points of the ruler tool; they are never saved in the project
 const history = { previous: [], next: [], current: JSON.stringify(project), group: undefined };
 
 // The name field is as wide as its text, so the save state sits right after the name.
@@ -52,6 +54,7 @@ function historyButtons() {
 
 function recordEdit(group) {
   const next = JSON.stringify(project);
+  if (next !== history.current) leavePreview();
   if (next === history.current) return;
   if (!group || history.group !== group) {
     history.previous.push(history.current);
@@ -84,9 +87,40 @@ function queueSave() {
 // Shows whether the open project is stored in this browser's library. Autosave runs after every edit, so the
 // "unsaved" state normally lasts a moment; it stays when saving fails.
 function showSaveState() {
-  $('.project-line').classList.toggle('is-unsaved', dirty);
-  $('#saveState').textContent = dirty ? 'niezapisano' : 'zapisano';
+  $('.project-line').classList.toggle('is-unsaved', dirty && !viewing);
+  $('.project-line').classList.toggle('is-preview', viewing);
+  $('#saveState').textContent = viewing ? 'podgląd' : dirty ? 'niezapisano' : 'zapisano';
 }
+
+// Preview: a shared project opened for looking. Full screen, no side panel, the plan can only be moved around; the first
+// edit (or "Edytuj kopię") leaves the preview and the project becomes the recipient's own copy.
+let viewing = false;
+function enterPreview() {
+  viewing = true;
+  document.body.classList.add('is-preview');
+  $('#previewBar').hidden = false;
+  expandWorkspace(true);
+  showSidebar(false);
+  setMode('pan');
+  showSaveState();
+}
+function leavePreview() {
+  if (!viewing) return;
+  viewing = false;
+  document.body.classList.remove('is-preview');
+  $('#previewBar').hidden = true;
+  showSaveState();
+}
+$('#previewInstruction').addEventListener('click', () => $('#openInstallation').click());
+$('#previewEdit').addEventListener('click', () => {
+  leavePreview();
+  expandWorkspace(false);
+  setMode('inspect');
+  dirty = true;
+  showSaveState();
+  queueSave();
+  toast('Projekt zapisany jako Twoja kopia. Możesz go edytować.');
+});
 
 function moveHistory(redo = false) {
   const from = redo ? history.next : history.previous;
@@ -255,6 +289,7 @@ function showSidebar(visible) {
 }
 
 function expandWorkspace(expanded) {
+  if (!expanded) leavePreview();
   workspace.classList.toggle('is-large', expanded);
   document.body.classList.toggle('workspace-large', expanded);
   $('.topbar').inert = expanded;
@@ -265,7 +300,7 @@ function expandWorkspace(expanded) {
   toggleWorkspace.querySelector('[data-icon="expand"]').hidden = expanded;
   toggleWorkspace.querySelector('[data-icon="collapse"]').hidden = !expanded;
   toggleSidebar.hidden = !expanded;
-  (expanded ? sidebar : main).append(summary);
+  (expanded ? sidebar : mainColumn).append(summary);
   showSidebar(!expanded || !narrowWorkspace.matches);
   closePlanMenu();
   toggleWorkspace.focus({ preventScroll: true });
@@ -308,6 +343,7 @@ function panelInfo(target) {
     ? 'Rząd ' + piece.row + ' · ' + (piece.cut ? 'Docinka ' : isTiles() ? 'Płytka ' : 'Panel ') + dimensions
       + (piece.reasons.length ? ' · ' + piece.reasons.join(', ') : '')
     : mode === 'pan' ? 'Przeciągnij rzut, aby przesunąć widok bez zmiany układu.'
+      : mode === 'measure' ? 'Miarka: kliknij dwa punkty na rzucie.'
       : mode === 'edit' ? 'Przeciągnij narożnik, ścianę lub przeszkodę. Kliknij skos, aby go edytować.'
         : mode === 'symmetry' ? 'Wskaż dwie przeciwległe, równoległe ściany.'
           : mode === 'priorities' ? 'Kliknij ścianę na rzucie, aby włączyć lub wyłączyć priorytet.'
@@ -446,11 +482,118 @@ function render() {
   if (!warningCount) setWarningFocus(false);
   $('#reuse').textContent = layout.reused ? 'Z odzysku: ' + layout.reused + ' · bez zapasu' : 'Szacunek bez zapasu';
   updateSummary(message.hidden && area !== undefined ? layout : null, area);
+  netArea = message.hidden ? area : undefined;
+  renderCosts();
   $('#rulersLabel').hidden = !project.planning.marks.some(mark => mark.type === 'ruler');
   const note = roomNote(project);
   $('#roomNote').textContent = note;
   $('#roomNote').hidden = !note;
 }
+
+// "Koszty i zapas": price by area with spare material, skirting boards and underlay (calculations are in costs.js).
+let netArea;
+const costField = {
+  price: $('#costPrice'), reserve: $('#costReserve'),
+  skOn: $('#skOn'), skLength: $('#skLength'), skCut: $('#skCut'), skPrice: $('#skPrice'),
+  ulOn: $('#ulOn'), ulBasis: $('#ulBasis'), ulReserve: $('#ulReserve'), ulMode: $('#ulMode'), ulPrice: $('#ulPrice'), ulRoll: $('#ulRoll')
+};
+const recommendedNow = () => recommendedReserve(activeSettings(), project.slopes.length > 0);
+const optionalNumber = field => field.value.trim() === '' ? null : Number(field.value);
+
+function syncCostInputs() {
+  const { price, reserve, skirting, underlay } = project.costs;
+  costField.price.value = price ?? '';
+  costField.reserve.value = reserve ?? recommendedNow();
+  costField.skOn.checked = skirting.on;
+  costField.skLength.value = skirting.pieceLength;
+  costField.skCut.value = skirting.cutReserve;
+  costField.skPrice.value = skirting.price ?? '';
+  costField.ulOn.checked = underlay.on;
+  costField.ulBasis.value = underlay.basis;
+  costField.ulReserve.value = underlay.reserve;
+  costField.ulMode.value = underlay.mode;
+  costField.ulPrice.value = underlay.price ?? '';
+  costField.ulRoll.value = underlay.rollArea;
+}
+
+function readCosts() {
+  project.costs = normalizeCosts({
+    price: optionalNumber(costField.price),
+    reserve: project.costs.reserve,
+    skirting: { on: costField.skOn.checked, pieceLength: Number(costField.skLength.value), cutReserve: Number(costField.skCut.value), price: optionalNumber(costField.skPrice) },
+    underlay: {
+      on: costField.ulOn.checked, basis: costField.ulBasis.value, reserve: Number(costField.ulReserve.value),
+      mode: costField.ulMode.value, price: optionalNumber(costField.ulPrice), rollArea: Number(costField.ulRoll.value)
+    }
+  });
+}
+
+function costSections() {
+  const known = netArea !== undefined;
+  const material = known ? materialCost(project.costs, netArea, recommendedNow()) : null;
+  return { material, skirting: skirtingBoards(project), underlay: known ? underlayCost(project, netArea) : null };
+}
+
+function renderCosts() {
+  const costs = project.costs;
+  const recommended = recommendedNow();
+  const [low, high] = reserveRange(activeSettings(), project.slopes.length > 0);
+  const reserve = costs.reserve ?? recommended;
+  const { material, skirting, underlay } = costSections();
+  costField.reserve.value = reserve;
+  $('#costReservePill').textContent = '+' + reserve + '%';
+  $('#costReserveHint').textContent = 'Zalecany dla tego układu: ' + recommended + '% (' + low + '–' + high + '%).';
+  $('#costReserveReset').hidden = reserve === recommended;
+  $('#costArea').textContent = material ? formatNumber(material.area) + ' m²' : '—';
+  $('#costNet').textContent = material && material.netCost !== null ? formatMoney(material.netCost) : '—';
+  $('#costWithReserveLabel').textContent = 'Z zapasem ' + reserve + '%';
+  $('#costWithReserve').textContent = material ? formatNumber(material.withReserve) + ' m²' : '—';
+  $('#costTotal').textContent = material && material.cost !== null ? formatMoney(material.cost) : '—';
+  const metres = value => formatNumber(value / 1000);
+  $('#skResult').textContent = 'Ściany ' + metres(skirting.walls) + ' + przeszkody ' + metres(skirting.around) + ' − drzwi ' + metres(skirting.doorWidth)
+    + ' = ' + metres(skirting.total) + ' mb\nDo kupienia: ' + skirting.pieces + ' szt. po ' + metres(skirting.pieceLength) + ' m'
+    + (skirting.cost !== null ? ', ' + formatMoney(skirting.cost) : '')
+    + '\nNarożniki wewnętrzne: ' + skirting.inner + ', zewnętrzne: ' + skirting.outer + ', zaślepki: ' + skirting.caps;
+  $('#ulRollField').hidden = costs.underlay.mode !== 'roll';
+  $('#ulResult').textContent = !underlay ? '—' : 'Powierzchnia ' + formatNumber(underlay.base) + ' m² + ' + underlay.reserve + '% = ' + formatNumber(underlay.area) + ' m²'
+    + (underlay.mode === 'roll' ? '\nDo kupienia: ' + rolls(underlay.rolls) + ' po ' + formatNumber(underlay.rollArea) + ' m²' : '')
+    + (underlay.cost !== null ? '\nKoszt: ' + formatMoney(underlay.cost) : '');
+  $('#copyShopping').disabled = !material;
+}
+
+for (const field of Object.values(costField)) {
+  if (field === costField.reserve) continue;
+  field.addEventListener('input', () => { readCosts(); renderCosts(); });
+  field.addEventListener('change', () => { readCosts(); syncCostInputs(); renderCosts(); recordEdit(); });
+}
+costField.reserve.addEventListener('input', () => { project.costs.reserve = Number(costField.reserve.value); renderCosts(); });
+costField.reserve.addEventListener('change', () => recordEdit());
+$('#costReserveReset').addEventListener('click', () => {
+  project.costs.reserve = null;
+  syncCostInputs();
+  renderCosts();
+  recordEdit();
+});
+
+async function copyShoppingList() {
+  const { material, skirting, underlay } = costSections();
+  if (!material) return;
+  const text = shoppingList(project, material, skirting, underlay);
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Clipboard API unavailable (for example an insecure page): the old way through a hidden text area.
+    const area = Object.assign(document.createElement('textarea'), { value: text });
+    area.style.position = 'fixed';
+    document.body.append(area);
+    area.select();
+    const copied = document.execCommand('copy');
+    area.remove();
+    if (!copied) return toast('Nie udało się skopiować listy. Zaznacz i skopiuj ją ręcznie.');
+  }
+  toast('Lista zakupów skopiowana do schowka.');
+}
+$('#copyShopping').addEventListener('click', copyShoppingList);
 
 // Key numbers next to the plan, so they are visible without scrolling down to the cards.
 function updateSummary(layout, area) {
@@ -491,6 +634,8 @@ function scheduleRender() {
 function syncInputs() {
   nameInput.value = project.name;
   fitName();
+  syncCostInputs();
+  renderPresets();
   $('#snap').checked = project.snap;
   $('#template').value = project.template;
   $('#slopeLegend').hidden = !project.slopes.length;
@@ -538,12 +683,13 @@ function syncInputs() {
 }
 
 const modeNames = {
-  draw: 'Rysowanie', planning: 'Dodawanie elementu', move: 'Przesuwanie układu', edit: 'Edycja obrysu',
+  draw: 'Rysowanie', planning: 'Dodawanie elementu', move: 'Przesuwanie układu', edit: 'Edycja obrysu', measure: 'Miarka',
   priorities: 'Ważne ściany', symmetry: 'Symetria'
 };
 const modeHints = {
   move: 'Przeciągnij układ po rzucie. Zmienią się wartości przesunięcia X i Y.',
   edit: 'Przeciągnij narożnik albo ścianę. Prawy przycisk dodaje i usuwa narożnik.',
+  measure: 'Kliknij dwa punkty, żeby sprawdzić odległość. Przyciąga do narożników i siatki 50 mm. Niczego nie zmienia w projekcie.',
   priorities: 'Kliknij ściany, które mają wyglądać najlepiej. Kolejne kliknięcie cofa wybór.',
   symmetry: 'Wskaż dwie przeciwległe, równoległe ściany.'
 };
@@ -555,6 +701,8 @@ function setMode(nextMode) {
   $('#chooseSymmetry').setAttribute('aria-pressed', String(mode === 'symmetry'));
   if (mode !== 'draw') draft = undefined;
   if (mode !== 'planning') planTool = undefined;
+  measure = [];
+  view.drawMeasure();
   svg.dataset.mode = mode;
   lockedPanel = undefined;
   selectedObstacle = selectedWall = undefined;
@@ -573,7 +721,7 @@ function setMode(nextMode) {
   $('#modeLabel').textContent = modeNames[mode] ?? '';
   if (modeHints[mode]) $('#drawingText').textContent = modeHints[mode];
   $('#finishShape').hidden = mode !== 'draw' && mode !== 'planning';
-  $('#snapChip').hidden = !['draw', 'planning', 'edit'].includes(mode);
+  $('#snapChip').hidden = !['draw', 'planning', 'edit', 'measure'].includes(mode);
   view.drawEditing(mode, draft);
   drawPlanning();
 }
@@ -1010,6 +1158,99 @@ settingsInputs.forEach(input => {
   });
 });
 
+// "Gotowe rozmiary": the list lives in this browser, not in the project. Every entry can be changed or deleted.
+const presetsKey = 'planer-podlogi:presets';
+const defaultPresets = () => [
+  { id: 'panel-1380', name: 'Panel 1380 × 193 mm', material: 'panels', length: 1380, width: 193 },
+  { id: 'jodelka-630', name: 'Jodełka 630 × 126 mm', material: 'panels', length: 630, width: 126 },
+  { id: 'plytka-600', name: 'Płytka 600 × 600 mm', material: 'tiles', length: 600, width: 600 },
+  { id: 'plytka-1200', name: 'Płytka 600 × 1200 mm', material: 'tiles', length: 1200, width: 600 }
+];
+const validPreset = preset => preset && typeof preset.id === 'string' && typeof preset.name === 'string' && preset.name.trim()
+  && (preset.material === 'panels' || preset.material === 'tiles')
+  && [preset.length, preset.width].every(size => Number.isInteger(size) && size >= 1 && size <= 20000);
+function loadPresets() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(presetsKey));
+    if (Array.isArray(stored)) {
+      return stored.filter(validPreset).slice(0, 50)
+        .map(({ id, name, material, length, width }) => ({ id: id.slice(0, 40), name: name.trim().slice(0, 60), material, length, width }));
+    }
+  } catch { /* nothing stored yet, or unreadable: start from the defaults */ }
+  return defaultPresets();
+}
+let presets = loadPresets(), activePreset;
+function savePresets() {
+  try { localStorage.setItem(presetsKey, JSON.stringify(presets)); } catch { toast('Nie udało się zapisać gotowych rozmiarów w tej przeglądarce.'); }
+}
+
+function renderPresets() {
+  const settings = activeSettings();
+  const same = preset => preset.material === project.material && preset.length === settings.length && preset.width === settings.width;
+  const matching = presets.find(same);
+  if (matching && !(presets.find(p => p.id === activePreset) && same(presets.find(p => p.id === activePreset)))) activePreset = matching.id;
+  const current = presets.find(p => p.id === activePreset);
+  const changed = Boolean(current) && !same(current);
+  const groups = [['panels', 'Panele'], ['tiles', 'Płytki']].flatMap(([material, label]) => {
+    const items = presets.filter(p => p.material === material);
+    if (!items.length) return [];
+    const group = document.createElement('optgroup');
+    group.label = label;
+    group.append(...items.map(p => new Option(p.name + (p === current && changed ? ' (zmieniony)' : ''), p.id)));
+    return [group];
+  });
+  const select = $('#preset');
+  select.replaceChildren(new Option('Własny rozmiar', ''), ...groups);
+  select.value = current ? current.id : '';
+  $('#presetUpdate').hidden = !changed;
+  $('#presetDelete').hidden = !current;
+  $('#presetReset').hidden = JSON.stringify(presets) === JSON.stringify(defaultPresets());
+}
+
+$('#preset').addEventListener('change', () => {
+  const chosen = presets.find(p => p.id === $('#preset').value);
+  activePreset = chosen?.id;
+  if (!chosen) return renderPresets();
+  project.material = chosen.material;
+  Object.assign(activeSettings(), { length: chosen.length, width: chosen.width });
+  recordEdit();
+  syncInputs();
+  scheduleRender();
+});
+$('#presetSave').addEventListener('click', () => {
+  const settings = activeSettings();
+  const suggestion = (isTiles() ? 'Płytka ' : 'Panel ') + settings.length + ' × ' + settings.width + ' mm';
+  const name = window.prompt('Nazwa gotowego rozmiaru:', suggestion)?.trim();
+  if (!name) return;
+  const preset = { id: crypto.randomUUID(), name: name.slice(0, 60), material: project.material, length: settings.length, width: settings.width };
+  presets.push(preset);
+  activePreset = preset.id;
+  savePresets();
+  renderPresets();
+});
+$('#presetUpdate').addEventListener('click', () => {
+  const current = presets.find(p => p.id === activePreset);
+  if (!current) return;
+  const settings = activeSettings();
+  Object.assign(current, { material: project.material, length: settings.length, width: settings.width });
+  savePresets();
+  renderPresets();
+});
+$('#presetDelete').addEventListener('click', () => {
+  presets = presets.filter(p => p.id !== activePreset);
+  activePreset = undefined;
+  savePresets();
+  renderPresets();
+});
+$('#presetReset').addEventListener('click', () => {
+  presets = defaultPresets();
+  activePreset = undefined;
+  savePresets();
+  renderPresets();
+});
+settingsInputs.filter(input => input.dataset.key === 'length' || input.dataset.key === 'width')
+  .forEach(input => input.addEventListener('input', renderPresets));
+
 document.querySelectorAll('[data-pattern]').forEach(button => button.addEventListener('click', () => {
   const pattern = button.dataset.pattern;
   const settings = activeSettings();
@@ -1103,7 +1344,8 @@ $('#cancelShape').addEventListener('click', () => setMode('inspect'));
 document.addEventListener('keydown', event => {
   if (document.querySelector('dialog[open]')) return;
   if (event.key === 'Escape') {
-    if (!planMenu.hidden) closePlanMenu();
+    if (!shareMenu.hidden) closeShareMenu();
+    else if (!planMenu.hidden) closePlanMenu();
     else if (mode !== 'inspect' && mode !== 'pan') setMode('inspect');
     else if (workspace.classList.contains('is-large')) expandWorkspace(false);
   }
@@ -1297,8 +1539,25 @@ svg.addEventListener('pointermove', event => {
     drawPlanning([x, y]);
   } else if (planTool && planTool.points.length) {
     drawPlanning(snapped(event));
+  } else if (mode === 'measure' && measure.length === 1) {
+    view.drawMeasure(measure, measurePoint(event));
   } else if (mode === 'inspect' && !lockedPanel) panelInfo(event.target);
 });
+
+// Ruler point: a corner of the room, an obstacle or a slope when close to one, otherwise the 50 mm grid (or 1 mm without snapping).
+function measurePoint(event) {
+  const { x, y } = view.point(event);
+  let nearest, distance = 12 * view.unit;
+  for (const ring of [project.room, ...project.obstacles, ...project.slopes]) {
+    for (const [px, py] of ring) {
+      const away = Math.hypot(px - x, py - y);
+      if (away < distance) { nearest = [px, py]; distance = away; }
+    }
+  }
+  if (nearest) return nearest;
+  const step = project.snap ? 50 : 1;
+  return [Math.round(x / step) * step, Math.round(y / step) * step];
+}
 
 function endDrag(commit) {
   if (!drag) return;
@@ -1336,6 +1595,7 @@ svg.addEventListener('pointerleave', () => {
   if (!drag && !lockedPanel) panelInfo();
   if (draft) view.drawEditing(mode, draft);
   if (planTool) drawPlanning();
+  if (measure.length === 1) view.drawMeasure(measure);
 });
 svg.addEventListener('click', event => {
   if (skipPlanClick || event.shiftKey || event.button !== 0) return;
@@ -1351,6 +1611,14 @@ svg.addEventListener('click', event => {
       $('#finishShape').disabled = draft.points.length < 3;
       view.drawEditing(mode, draft);
     }
+  } else if (mode === 'measure') {
+    measure = measure.length === 1 ? [measure[0], measurePoint(event)] : [measurePoint(event)];
+    view.drawMeasure(measure);
+    const [a, b] = measure;
+    $('#drawingText').textContent = b
+      ? 'Odległość ' + measured(Math.hypot(b[0] - a[0], b[1] - a[1])) + ' mm (poziomo ' + measured(Math.abs(b[0] - a[0]))
+        + ', pionowo ' + measured(Math.abs(b[1] - a[1])) + '). Kliknij, aby zmierzyć od nowa.'
+      : modeHints.measure;
   } else if (mode === 'priorities' || mode === 'symmetry') {
     const { x, y } = view.point(event);
     const wall = nearestWall([x, y]);
@@ -1519,24 +1787,39 @@ $('#export').addEventListener('click', () => {
   toast('Wyeksportowano projekt do pliku JSON.');
 });
 
-$('#share').addEventListener('click', async () => {
+// "Udostępnij" offers two links: a preview (the recipient only looks) and an editable copy.
+const shareMenu = $('#shareMenu');
+function closeShareMenu() {
+  shareMenu.hidden = true;
+  $('#share').setAttribute('aria-expanded', 'false');
+}
+$('#share').addEventListener('click', () => {
+  shareMenu.hidden = !shareMenu.hidden;
+  $('#share').setAttribute('aria-expanded', String(!shareMenu.hidden));
+});
+document.addEventListener('click', event => {
+  if (!shareMenu.hidden && !event.target.closest('.share-wrap')) closeShareMenu();
+});
+$('#shareView').addEventListener('click', () => { closeShareMenu(); shareProject(true); });
+$('#shareEdit').addEventListener('click', () => { closeShareMenu(); shareProject(false); });
+
+async function shareProject(view) {
   const current = currentProject();
   if (!current) return;
   try {
-    const link = await createShareLink(current);
+    const link = await createShareLink(current, view);
     try {
       await navigator.clipboard.writeText(link);
       toast(link.length > 6000
         ? 'Link skopiowany, ale jest długi (' + link.length + ' znaków). Niektóre komunikatory mogą go ucinać.'
-        : 'Link z projektem skopiowany do schowka.');
+        : view ? 'Link do podglądu skopiowany do schowka.' : 'Link do edycji skopiowany do schowka.');
     } catch {
       window.prompt('Skopiuj link z projektem:', link);
     }
   } catch {
     toast('Nie udało się utworzyć linku. Użyj Eksportuj, aby zapisać plik.');
   }
-});
-
+}
 // A link carries the whole project in its fragment; opening it adds a copy to this browser's library.
 async function openSharedLink() {
   if (!hasShareLink(location.hash)) return false;
@@ -1544,6 +1827,12 @@ async function openSharedLink() {
   window.history.replaceState(null, '', location.pathname + location.search);
   try {
     const shared = await readShareLink(hash);
+    if (isViewLink(hash)) {
+      // A preview link opens straight into the full-screen plan for looking; nothing is saved until the recipient edits.
+      const loaded = await loadProject(shared, true);
+      if (loaded) enterPreview();
+      return loaded;
+    }
     if (!window.confirm('Ten link zawiera projekt „' + shared.name + '”. Wczytać go jako nową kopię w Twojej bibliotece?')) return false;
     return await loadProject(shared, true);
   } catch {
@@ -1709,5 +1998,5 @@ openSharedLink().then(opened => opened || lastProject().then(last => {
   if (savedRevision === 0 && !dirty) return loadProject(last.name === 'Poddasze' ? { ...last, name: 'Pokój' } : last);
 })).catch(() => toast('Biblioteka lokalna niedostępna. Możesz nadal eksportować projekty.')).finally(() => {
   if (!sharedStart && !guideSeen()) guide.open();
-  else if (firstRun) { firstRun = false; showWelcome(); }
+  else if (firstRun && !viewing) { firstRun = false; showWelcome(); }
 });

@@ -1,6 +1,7 @@
 import { validateProject } from './project.js';
 
 // A shared project lives entirely in the URL fragment (#p=1.<data>): JSON, deflate-compressed, base64url.
+// A preview link adds "&view=1": it opens the plan full screen for looking only (see app.js).
 // The fragment is never sent to a server. Incoming data is untrusted, so it is size-limited and validated.
 const prefix = '#p=1.';
 const maxEncoded = 200_000;
@@ -37,21 +38,25 @@ async function transform(bytes, stream, limit) {
   return result;
 }
 
-export async function createShareLink(project) {
+export async function createShareLink(project, view = false) {
   // Mounting progress belongs to the author's floor, not to the shared plan.
   const data = { ...project, planning: { ...project.planning, progress: { key: '', done: [] } } };
   const json = new TextEncoder().encode(JSON.stringify(data));
   const packed = await transform(json, new CompressionStream('deflate-raw'), Infinity);
-  return location.origin + location.pathname + prefix + toBase64Url(packed);
+  return location.origin + location.pathname + prefix + toBase64Url(packed) + (view ? '&view=1' : '');
 }
 
 export function hasShareLink(hash) {
   return hash.startsWith('#p=');
 }
 
+export function isViewLink(hash) {
+  return hash.startsWith(prefix) && hash.split('&').slice(1).includes('view=1');
+}
+
 export async function readShareLink(hash) {
   if (!hash.startsWith(prefix)) throw new Error('Nieznana wersja linku.');
-  const encoded = hash.slice(prefix.length);
+  const encoded = hash.slice(prefix.length).split('&')[0];
   if (encoded.length > maxEncoded) throw new Error('Link jest zbyt długi.');
   const json = await transform(fromBase64Url(encoded), new DecompressionStream('deflate-raw'), maxJson);
   const source = JSON.parse(new TextDecoder().decode(json));

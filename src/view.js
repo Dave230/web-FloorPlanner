@@ -36,6 +36,7 @@ export function createPlanView(svg) {
   const scale = document.querySelector('#scale');
   let box, zoom = 1, translate = [0, 0], unit = 1;
   let project, pieces = [], active = null, selectedSlope, planning;
+  let measurement = { points: [], cursor: null };
 
   function drawPlanning() {
     if (!planning) return;
@@ -169,6 +170,33 @@ export function createPlanView(svg) {
     drawSlopeSelection();
     drawSlopeLabels();
     drawPlanning();
+    renderMeasure();
+  }
+
+  // The ruler tool: a line between two points with its length and the horizontal and vertical parts. Never part of the project.
+  function renderMeasure() {
+    const { points, cursor } = measurement;
+    const a = points[0], b = points[1] ?? (points.length === 1 ? cursor : null);
+    const marks = [];
+    if (a) marks.push(node('circle', { cx: a[0], cy: a[1], r: 5 * unit, class: 'measure-point' }));
+    if (a && b && (a[0] !== b[0] || a[1] !== b[1])) {
+      const dx = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]);
+      marks.push(node('path', { d: 'M' + a + 'L' + [b[0], a[1]] + 'L' + b, class: 'measure-axis' }));
+      marks.push(node('path', { d: 'M' + a + 'L' + b, class: 'measure-line' }));
+      marks.push(node('circle', { cx: b[0], cy: b[1], r: 5 * unit, class: 'measure-point' }));
+      const text = (x, y, size, value, name, anchor) => {
+        const label = node('text', { x, y, 'font-size': size * unit, 'stroke-width': 4 * unit, class: name });
+        if (anchor) label.style.textAnchor = anchor;
+        label.textContent = value;
+        marks.push(label);
+      };
+      text((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 12 * unit, 14, measured(Math.hypot(dx, dy)) + ' mm', 'measure-label');
+      if (dx > 40 * unit && dy > 40 * unit) {
+        text((a[0] + b[0]) / 2, a[1] + (b[1] > a[1] ? -8 : 18) * unit, 11, measured(dx) + ' mm', 'measure-axis-label');
+        text(b[0] + (b[0] > a[0] ? 8 : -8) * unit, (a[1] + b[1]) / 2, 11, measured(dy) + ' mm', 'measure-axis-label', b[0] > a[0] ? 'start' : 'end');
+      }
+    }
+    layer('measure').replaceChildren(...marks);
   }
 
   new ResizeObserver(updateView).observe(svg);
@@ -206,6 +234,10 @@ export function createPlanView(svg) {
     pan(dx, dy) {
       translate = [translate[0] - dx * unit, translate[1] - dy * unit];
       updateView();
+    },
+    drawMeasure(points = [], cursor = null) {
+      measurement = { points, cursor };
+      renderMeasure();
     },
     point(event) {
       return new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
