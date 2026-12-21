@@ -39,17 +39,20 @@ export function createPlanView(svg) {
 
   function drawPlanning() {
     if (!planning) return;
-    const [marks, start, pending, symmetry, guide] = planning;
+    const [marks, start, pending, symmetry, guide, mountStart] = planning;
     const overlay = document.createDocumentFragment();
     const text = ([x, y], label) => {
       const element = node('text', { x, y, 'font-size': 12 * unit, 'stroke-width': 3 * unit, class: 'planning-label' });
       element.textContent = label;
       overlay.append(element);
     };
+    let rulers = 0;
     for (const mark of marks) {
       const [a, b] = mark.points;
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const midpoint = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 7 * unit];
+      // Measurement lines often meet at one corner, so their labels sit at different points along each line.
+      const at = mark.type === 'ruler' ? .3 + (rulers++ % 5) * .1 : .5;
+      const midpoint = [a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at - 7 * unit];
       if (mark.type === 'zone') {
         overlay.append(node('path', { d: pathFor([mark.points]), class: 'planning-zone' }));
         text([a[0] + 8 * unit, a[1] + 14 * unit], mark.label);
@@ -78,6 +81,10 @@ export function createPlanView(svg) {
     if (start) {
       overlay.append(node('circle', { cx: start[0], cy: start[1], r: 5 * unit, class: 'draft-point' }));
       text([start[0] + 9 * unit, start[1] - 8 * unit], 'Start');
+    }
+    if (mountStart) {
+      overlay.append(node('circle', { cx: mountStart[0], cy: mountStart[1], r: 7 * unit, class: 'mount-start-marker' }));
+      text([mountStart[0] + 11 * unit, mountStart[1] - 10 * unit], 'Start montażu');
     }
     for (const i of symmetry) {
       const a = project.room[i], b = project.room[(i + 1) % project.room.length];
@@ -168,8 +175,8 @@ export function createPlanView(svg) {
 
   return {
     get unit() { return unit; },
-    drawPlanning(marks, start, pending, symmetry, guide) {
-      planning = [marks, start, pending, symmetry, guide];
+    drawPlanning(marks, start, pending, symmetry, guide, mountStart) {
+      planning = [marks, start, pending, symmetry, guide, mountStart];
       drawPlanning();
     },
     drawPriorities(room, priorities) {

@@ -31,7 +31,7 @@ Przy pierwszej wizycie otwiera się okno „Jak używać” z pięcioma krokami:
 | Wzór | Uwagi |
 |---|---|
 | Prosty | Przesunięcie rzędów: ekonomiczne („z odpadu”), cegiełka 1/2 lub schodkowe 1/3. Kierunek 0°, 90° lub 45°. |
-| Jodełka | Długość musi być większa od szerokości. Kierunek 90° lub 45°, opcjonalne odbicie lustrzane. |
+| Jodełka | Długość musi być większa od szerokości. Kierunek 90°, 45° lub 135° (deski pod kątem, zygzak w drugą stronę niż przy 45°), opcjonalne odbicie lustrzane. |
 | Chevron | Końce elementów są cięte pod kątem 45° lub 60°. Kierunek 0° lub 90°. Długość musi być większa od szerokości. |
 | Koszyk | Kwadratowe bloki po 2–6 elementów, na przemian poziomo i pionowo. Długość musi być równa liczbie elementów razy szerokość (przy płytkach plus fugi między nimi). Przy złej długości aplikacja podpowiada właściwą. |
 
@@ -43,7 +43,7 @@ Przy pierwszej wizycie otwiera się okno „Jak używać” z pięcioma krokami:
 - **Lupa:** na ekranie przybliżasz rzut kółkiem myszy lub przyciskami, przeciągasz go myszą, a dwuklik pokazuje całość. Przycisk „Pokaż na rzucie” na karcie przybliża dany element.
 - **Link:** projekt jest kompresowany i zapisany w części adresu po `#`. Po otwarciu linku aplikacja pyta, czy wczytać go jako nową kopię. Link to migawka, a postęp montażu się nie przenosi.
 
-Numeracja idzie rzędami od punktu startowego. Kąty na kartach opisują krawędzie względem osi elementu i nie są ustawieniem piły. Kolejność zatrzaskiwania sprawdź w instrukcji producenta.
+Numeracja idzie rzędami od punktu startowego. Żeby zacząć montaż od konkretnego panela (nie musi być cały), kliknij go na rzucie i wybierz „Zacznij stąd”. Numeracja i kolejność kart zaczną się od niego, a układ się nie zmieni. Znacznik „Start montażu” da się ukryć albo usunąć w „Narzędzia rzutu i elementy dodatkowe”. Kąty na kartach opisują krawędzie względem osi elementu i nie są ustawieniem piły. Kolejność zatrzaskiwania sprawdź w instrukcji producenta.
 
 ## Pozostałe funkcje
 
@@ -52,7 +52,7 @@ Numeracja idzie rzędami od punktu startowego. Kąty na kartach opisują krawęd
 - **Narzędzia rzutu i elementy dodatkowe:** pomiar, linia montażowa, strefa priorytetowa, drzwi, okna, meble i profile dylatacyjne. Otwory i meble to opis rzutu. Profile odejmują pas od powierzchni układania i wpływają na docinki. Punkt startowy ustawiasz na rzucie lub ze współrzędnych.
 - **Duży obszar roboczy:** rzut można rozciągnąć na całe okno (Escape wraca do widoku normalnego).
 - **Warianty:** zapisz kilka układów jednego rzutu, porównaj liczbę elementów, odpad i ostrzeżenia, a potem wczytaj wybrany.
-- **Szablon Poddasze:** 905 × 610 cm, podest 102 cm i ścianka 9 cm. Ustawia jodełkę 90° z odbiciem, panele 630 × 126 mm i dwa pasy pod skosami. Uskoki bez pełnej wymiarówki są orientacyjne, a szablon nie odwzorowuje wyposażenia ani otworów.
+- **Szablon Poddasze:** rzut dopasowany metodą najmniejszych kwadratów do pomiarów z miejsca: długości ścian (góra 903,4 cm, lewa 397,5 cm, dolna lewa 211 cm, przejście na strych 116 cm, ściana łazienki 308 cm, uskok 100 cm, podest 102 cm, przegroda 10 cm) i 12 przekątnych. Ściany wewnętrzne są pionowe i poziome, a prawa ściana odchyla się o ok. 10 cm (u góry 903,4 cm, na dole 893 cm). Przegroda przy schodach kończy się równo z rogiem łazienki, a podłoga po jej prawej stronie sięga o 17 cm niżej niż pod podestem. Filar ma 99 × 28 cm. Pomiary są na rzucie jako „Pomiar” (zmierzona wartość i długość z rzutu obok siebie), a drzwi na strych i do łazienki są oznaczone jako elementy dodatkowe. Szablon ustawia jodełkę 90° z odbiciem, panele 630 × 126 mm i dwa pasy pod skosami po 200 cm. Nie odwzorowuje wyposażenia ani otworów.
 
 ## Ograniczenia
 

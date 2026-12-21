@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f5f7">
+  <meta name="theme-color" content="#f3f4f7">
+  <script>try{var t=localStorage.getItem("planer-podlogi:theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}</script>
   <title>Planer podłogi</title>
 </head>
 <body>
@@ -11,7 +12,7 @@
     <div class="topbar-inner">
       <div class="brand"><span class="brand-mark" data-icon="floor" aria-hidden="true"></span>Floor Planner</div>
       <div class="actions">
-        <button id="openGuide" data-tip="Krótka instrukcja obsługi aplikacji"><span data-icon="info"></span> Jak używać</button>
+        <div class="top-tools"><button id="openGuide" data-tip="Krótka instrukcja obsługi aplikacji"><span data-icon="info"></span> Jak używać</button><button id="theme" type="button" class="icon-only" data-tip="Ciemny motyw" aria-label="Ciemny motyw"><span data-icon="moon"></span></button></div>
         <button id="openProjects"><span data-icon="folder"></span> Projekty</button>
         <button id="share" data-tip="Skopiuj link z całym projektem"><span data-icon="link"></span> Udostępnij</button>
         <button id="export"><span data-icon="export"></span> Eksportuj</button>
@@ -79,9 +80,10 @@
         </div>
         <div class="canvas-footer">
           <div class="legend"><span><i class="swatch plank" id="materialSwatch"></i><span id="materialLegend">Panel</span></span><span><i class="swatch trim"></i>Docinka</span><span><i class="swatch warn"></i>Ostrzeżenie</span><span><i class="swatch obstacle"></i>Przeszkoda</span><span id="slopeLegend" hidden><i class="swatch slope"></i>Skos</span></div>
+          <label class="snap" id="rulersLabel" hidden><input id="showRulers" type="checkbox" checked> Pomiary</label>
           <label class="snap"><input id="snap" type="checkbox" checked> Siatka 50 mm</label>
         </div>
-        <div class="inspector"><span data-icon="info"></span><output id="panelInfo">Wskaż panel, aby sprawdzić wymiary i numer rzędu.</output></div>
+        <div class="inspector"><span data-icon="info"></span><output id="panelInfo">Wskaż panel, aby sprawdzić wymiary i numer rzędu.</output><button type="button" id="mountStart" class="inspector-action" data-tip="Numeracja montażu zacznie się od tego panela, układ się nie zmieni" hidden>Zacznij stąd</button></div>
         <section id="clearances" class="clearances" hidden aria-label="Odległości przeszkody od ścian">
           <strong id="clearanceTitle"></strong>
           <div id="clearanceList"></div>
@@ -98,7 +100,7 @@
         <section class="settings-card">
           <div class="section-title"><span data-icon="plan"></span><h2>Pomieszczenie</h2></div>
           <label>Szablon rzutu<select id="template"><option value="custom">Własny obrys</option><option value="rectangle">Prostokąt</option><option value="l">Litera L</option><option value="pillar">Litera L z filarem</option><option value="attic">Poddasze</option></select></label>
-          <p id="atticNote" hidden>Podest 102 cm, ścianka 9 cm. Niezwymiarowane uskoki są orientacyjne.</p>
+          <p id="roomNote" hidden></p>
           <div class="shape-info"><span id="roomInfo"></span><button id="geometry" class="link">Współrzędne</button></div>
           <div class="split">
             <button id="drawRoom"><span data-icon="draw"></span> Rysuj obrys</button>
@@ -171,7 +173,7 @@
     <section class="stats" aria-label="Podsumowanie materiału">
       <div><span class="stat-icon" data-icon="area"></span><div><h2>Powierzchnia netto</h2><strong id="area">—</strong><small>Bez przeszkód</small></div></div>
       <div><span class="stat-icon" data-icon="floor"></span><div><h2 id="neededTitle">Panele do kupienia</h2><strong id="needed">—</strong><small id="reuse">Szacunek bez zapasu</small></div></div>
-      <div><span class="stat-icon" data-icon="cut"></span><div><h2>Szacowany odpad</h2><strong id="waste">—</strong><small>Udział w kupionym materiale</small></div></div>
+      <div><span class="stat-icon" data-icon="cut"></span><div><h2>Szacowany odpad</h2><strong id="waste">—</strong><small>Udział w kupionym materiale</small><small id="reserve" class="reserve"></small></div></div>
       <div><span class="stat-icon amber" data-icon="warning"></span><div><h2 id="warningsTitle">Panele z ostrzeżeniem</h2><strong id="warnings">—</strong><small id="warningsDetail">Wymiary lub mijanka</small></div></div>
     </section>
     </div>
@@ -249,6 +251,7 @@
       </div>
       <button>Zastosuj współrzędne</button>
       <button type="button" id="resetStart">Przywróć domyślny start</button>
+      <button type="button" id="toggleAllMarks">Ukryj wszystkie</button>
     </form>
     <div id="planningMarks"></div>
   </dialog>
@@ -272,6 +275,7 @@
     <p class="installation-note">Numeracja porządkuje elementy rzędami od punktu startowego. Kolejność zatrzaskiwania sprawdź w instrukcji producenta.</p>
     <div class="inline-form installation-controls">
       <label>Pokaż<select id="installationFilter"><option value="cuts">Pozostałe docinki</option><option value="remaining">Pozostałe elementy</option><option value="all">Wszystkie elementy</option></select></label>
+      <label>Zakres PDF<select id="pdfScope"><option value="full">Cała instrukcja</option><option value="plan">Tylko rzut</option></select></label>
       <button type="button" id="downloadInstallation" class="primary">Pobierz PDF</button>
       <button type="button" id="downloadCsv">Pobierz CSV</button>
       <button type="button" id="downloadSvg">Pobierz SVG</button>

@@ -1,13 +1,14 @@
 import './style.css';
 import { bounds, containsObstacle, floorGeometry, planLayout, projectOntoEdge, rectangle, validRing, wallClearances } from './geometry.js';
-import { angles, groutSizes, newProject, patternLabels, templateGeometry, validateProject } from './project.js';
+import { angles, groutSizes, newProject, patternLabels, reserveAdvice, templateGeometry, validateProject } from './project.js';
 import { importLibrary, lastProject, listProjects, removeFromLibrary, saveToLibrary, setActive } from './library.js';
 import { createPlanView, measured, rounded } from './view.js';
 import { showIcons } from './icons.js';
-import { currentVariant, furniture, objectLabels, projectJoints, validPoint, variantLayout } from './planning.js';
+import { currentVariant, furniture, objectLabels, projectJoints, roomNote, validPoint, variantLayout } from './planning.js';
 import { createInstallation } from './installation.js';
 import { createShareLink, hasShareLink, readShareLink } from './share.js';
 import { createGuide } from './guide.js';
+import { center, worldPoint } from './mounting.js';
 
 const $ = selector => document.querySelector(selector);
 const svg = $('#plan');
@@ -31,7 +32,7 @@ let project = newProject();
 
 let dirty = false, mode = 'inspect', draft, drag, toastTimer;
 let saveQueue = Promise.resolve(), savedRevision = 0;
-let frame = 0, cachedFloor, shownRoom, shownObstacles, lockedPanel;
+let frame = 0, cachedFloor, shownRoom, shownObstacles, lockedPanel, lastLayout;
 let geometryDraft, selectedObstacle, selectedWall, selectedSlope, shownSlopes, contextAction, skipPlanClick;
 const isTiles = () => project.material === 'tiles';
 const activeSettings = () => isTiles() ? project.tileSettings : project.settings;
@@ -260,6 +261,26 @@ function toast(message) {
   toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 3200);
 }
 
+// Centre of a piece in room coordinates (the layout may be rotated or mirrored).
+const pieceCentre = piece => worldPoint(center(piece.polygon[0]), lastLayout).map(Math.round);
+const isMountStart = piece => {
+  const start = project.planning.mountStart;
+  if (!start || !piece) return false;
+  const [x, y] = pieceCentre(piece);
+  return Math.hypot(x - start[0], y - start[1]) < 3;
+};
+
+$('#mountStart').addEventListener('click', () => {
+  const piece = lockedPanel ? view.inspect(lockedPanel) : null;
+  if (!piece || !lastLayout?.pieces) return;
+  const clear = isMountStart(piece);
+  project.planning.mountStart = clear ? null : pieceCentre(piece);
+  project.planning.mountStartHidden = false;
+  recordEdit();
+  scheduleRender();
+  toast(clear ? 'Usunięto start montażu.' : 'Numeracja w instrukcji zaczyna się teraz od tego panela. Układ się nie zmienił.');
+});
+
 function panelInfo(target) {
   const piece = view.inspect(target);
   const dimensions = piece ? measured(piece.length) + ' × ' + measured(piece.width) + ' mm' : '';
@@ -271,6 +292,10 @@ function panelInfo(target) {
         : mode === 'symmetry' ? 'Wskaż dwie przeciwległe, równoległe ściany.'
           : mode === 'priorities' ? 'Kliknij ścianę na rzucie, aby włączyć lub wyłączyć priorytet.'
           : 'Wskaż ' + (isTiles() ? 'płytkę' : 'panel') + ', aby sprawdzić wymiary i numer rzędu.';
+  // The button only appears for a panel that was clicked (selected), not while hovering.
+  const mountButton = $('#mountStart');
+  mountButton.hidden = !(piece && lockedPanel && target === lockedPanel && lastLayout?.pieces);
+  if (!mountButton.hidden) mountButton.textContent = isMountStart(piece) ? 'Usuń start' : 'Zacznij stąd';
 }
 
 function showClearances(ring = project.obstacles[selectedObstacle], invalid = false) {
@@ -379,6 +404,7 @@ function render() {
     message.textContent = 'Nie udało się obliczyć układu dla tej geometrii. Sprawdź obrys i ustawienia.';
   }
   message.hidden = !message.textContent;
+  lastLayout = layout;
   view.drawPanels(layout, isTiles());
   view.drawPriorities(room, project.wallPriorities);
   drawPlanning();
@@ -393,9 +419,14 @@ function render() {
   $('#area').textContent = area === undefined ? '—' : new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(area / 1e6) + ' m²';
   $('#needed').textContent = message.hidden ? rounded(layout.needed) + ' szt.' : '—';
   $('#waste').textContent = message.hidden ? measured(layout.waste) + '%' : '—';
+  $('#reserve').textContent = message.hidden ? 'Dokup zapas: ' + reserveAdvice(settings, project.slopes.length > 0) : '';
   $('#warnings').textContent = message.hidden ? rounded(layout.warnings) : '—';
   $('#reuse').textContent = layout.reused ? 'Z odzysku: ' + layout.reused + ' · bez zapasu' : 'Szacunek bez zapasu';
   updateSummary(message.hidden && area !== undefined ? layout : null, area);
+  $('#rulersLabel').hidden = !project.planning.marks.some(mark => mark.type === 'ruler');
+  const note = roomNote(project);
+  $('#roomNote').textContent = note;
+  $('#roomNote').hidden = !note;
 }
 
 // Key numbers next to the plan, so they are visible without scrolling down to the cards.
@@ -438,7 +469,6 @@ function syncInputs() {
   nameInput.value = project.name;
   $('#snap').checked = project.snap;
   $('#template').value = project.template;
-  $('#atticNote').hidden = project.template !== 'attic';
   $('#slopeLegend').hidden = !project.slopes.length;
   $('#roomInfo').textContent = project.room.length + ' narożników · przeszkody: ' + project.obstacles.length;
   const tiles = isTiles();
@@ -559,7 +589,9 @@ function drawPlanning(cursor) {
     }
   }
   measurement.hidden = !guide;
-  view.drawPlanning(project.planning.marks, project.planning.start, pending, project.planning.symmetry, guide);
+  const shown = project.planning.marks.filter(mark => !mark.hidden && ($('#showRulers').checked || mark.type !== 'ruler'));
+  view.drawPlanning(shown, project.planning.startHidden ? null : project.planning.start, pending, project.planning.symmetry, guide,
+    project.planning.mountStartHidden ? null : project.planning.mountStart);
 }
 
 function parallelWalls(first, second) {
@@ -604,7 +636,7 @@ function syncPlanningForm(defaults = false) {
 function saveMark(mark, index) {
   const marks = [...project.planning.marks];
   if (index === undefined) marks.push(mark);
-  else marks[index] = mark;
+  else marks[index] = { ...mark, hidden: marks[index]?.hidden === true }; // editing keeps the element hidden or shown
   project.planning.marks = marks;
   recordEdit();
   scheduleRender();
@@ -630,6 +662,22 @@ function showPlanningDialog(index) {
     row.className = 'saved-project';
     const name = document.createElement('div');
     name.textContent = item.label;
+    if (item.hidden) {
+      row.classList.add('is-hidden');
+      // Hidden only on the plan: these two kinds still count in the layout or the optimizer.
+      const note = item.type === 'joint' ? 'ukryta, nadal wpływa na układ' : item.type === 'zone' ? 'ukryta, nadal liczy się w optymalizacji' : 'ukryty';
+      const small = document.createElement('small');
+      small.textContent = note;
+      name.append(small);
+    }
+    const toggle = document.createElement('button');
+    toggle.textContent = item.hidden ? 'Pokaż' : 'Ukryj';
+    toggle.addEventListener('click', () => {
+      project.planning.marks = project.planning.marks.map((mark, n) => n === i ? { ...mark, hidden: !mark.hidden } : mark);
+      recordEdit();
+      scheduleRender();
+      showPlanningDialog();
+    });
     const edit = document.createElement('button');
     edit.textContent = 'Edytuj';
     edit.addEventListener('click', () => showPlanningDialog(i));
@@ -641,9 +689,62 @@ function showPlanningDialog(index) {
       scheduleRender();
       showPlanningDialog();
     });
-    row.append(name, edit, remove);
+    row.append(name, toggle, edit, remove);
     return row;
   }));
+  // The start point is not in the marks list, so it gets its own row at the top.
+  const startRow = document.createElement('div');
+  startRow.className = 'saved-project' + (project.planning.startHidden ? ' is-hidden' : '');
+  const startName = document.createElement('div');
+  startName.textContent = 'Punkt startowy';
+  if (project.planning.startHidden) {
+    const small = document.createElement('small');
+    small.textContent = 'ukryty, numeracja nadal od niego';
+    startName.append(small);
+  }
+  const startToggle = document.createElement('button');
+  startToggle.textContent = project.planning.startHidden ? 'Pokaż' : 'Ukryj';
+  startToggle.addEventListener('click', () => {
+    project.planning.startHidden = !project.planning.startHidden;
+    recordEdit();
+    scheduleRender();
+    showPlanningDialog();
+  });
+  startRow.append(startName, startToggle);
+  list.prepend(startRow);
+  // The mounting start (set with "Zacznij stąd" on a panel) gets its own row, with hide/show and delete.
+  if (project.planning.mountStart) {
+    const mountRow = document.createElement('div');
+    mountRow.className = 'saved-project' + (project.planning.mountStartHidden ? ' is-hidden' : '');
+    const mountName = document.createElement('div');
+    mountName.textContent = 'Start montażu';
+    if (project.planning.mountStartHidden) {
+      const small = document.createElement('small');
+      small.textContent = 'ukryty, numeracja nadal od niego';
+      mountName.append(small);
+    }
+    const mountToggle = document.createElement('button');
+    mountToggle.textContent = project.planning.mountStartHidden ? 'Pokaż' : 'Ukryj';
+    mountToggle.addEventListener('click', () => {
+      project.planning.mountStartHidden = !project.planning.mountStartHidden;
+      recordEdit();
+      scheduleRender();
+      showPlanningDialog();
+    });
+    const mountRemove = document.createElement('button');
+    mountRemove.textContent = 'Usuń';
+    mountRemove.addEventListener('click', () => {
+      project.planning.mountStart = null;
+      recordEdit();
+      scheduleRender();
+      showPlanningDialog();
+    });
+    mountRow.append(mountName, mountToggle, mountRemove);
+    startRow.after(mountRow);
+  }
+  const anyShown = !project.planning.startHidden || (project.planning.mountStart && !project.planning.mountStartHidden)
+    || project.planning.marks.some(mark => !mark.hidden);
+  $('#toggleAllMarks').textContent = anyShown ? 'Ukryj wszystkie' : 'Pokaż wszystkie';
   if (!planningDialog.open) planningDialog.showModal();
 }
 
@@ -691,6 +792,16 @@ $('#startCoordinates').addEventListener('submit', event => {
   const { x, y } = event.currentTarget.elements;
   applyStart([x.valueAsNumber, y.valueAsNumber]);
   planningDialog.close();
+});
+$('#toggleAllMarks').addEventListener('click', () => {
+  const hide = !project.planning.startHidden || (project.planning.mountStart && !project.planning.mountStartHidden)
+    || project.planning.marks.some(mark => !mark.hidden);
+  project.planning.startHidden = hide;
+  project.planning.mountStartHidden = hide;
+  project.planning.marks = project.planning.marks.map(mark => ({ ...mark, hidden: hide }));
+  recordEdit();
+  scheduleRender();
+  showPlanningDialog();
 });
 $('#resetStart').addEventListener('click', () => {
   project.planning.start = null;
@@ -784,6 +895,7 @@ function showVariants() {
         if (isTiles()) project.tileSettings = { ...variant.settings };
         else project.settings = { ...variant.settings };
         project.planning.start = variant.start;
+        project.planning.mountStart = variant.mountStart ?? null;
         recordEdit();
         syncInputs();
         scheduleRender();
@@ -859,6 +971,8 @@ nameInput.addEventListener('input', () => {
   recordEdit();
 });
 $('#snap').addEventListener('change', event => { project.snap = event.target.checked; recordEdit(); });
+// Shows or hides all "Pomiar" marks on the plan (only offered when the project has some).
+$('#showRulers').addEventListener('change', () => drawPlanning());
 $('#template').addEventListener('change', event => {
   if (event.target.value === 'custom') {
     project.template = 'custom';
@@ -868,6 +982,9 @@ $('#template').addEventListener('change', event => {
   const next = templateGeometry(event.target.value);
   setMode('inspect');
   project.slopes = next.slopes;
+  // Doors and other marks are tied to the walls of the room they were drawn on.
+  if (next.marks || project.template === 'attic') project.planning.marks = next.marks ?? [];
+  project.planning.mountStart = null; // a new room: the old mounting start point may lie outside it
   if (next.template === 'attic') {
     project.material = 'panels';
     Object.assign(project.settings, { pattern: 'herringbone', angle: 90, length: 630, width: 126, gap: 12, mirror: true, offsetX: 0, offsetY: 0 });
@@ -948,6 +1065,7 @@ function nearestWall([x, y]) {
 function closePlanMenu() {
   planMenu.hidden = true;
   contextAction = undefined;
+  svg.querySelectorAll('.vertex-selected').forEach(element => element.classList.remove('vertex-selected'));
 }
 
 function openPlanMenu(event, label, action) {
@@ -988,8 +1106,35 @@ function slopeAt(x, y) {
   return slope ? Number(slope.dataset.slope) : undefined;
 }
 
+// Deletes one corner of the room (shape 0) or of an obstacle (shape 1+); its neighbours are joined directly.
+function removeVertex(shape, index) {
+  const ring = shape === 0 ? project.room : project.obstacles[shape - 1];
+  if (!ring) return;
+  if (ring.length <= 3) return toast('Obrys musi mieć co najmniej 3 narożniki.');
+  const next = ring.filter((_, i) => i !== index);
+  if (!validRing(next)) return toast('Po usunięciu tego narożnika obrys by się przecinał.');
+  if (shape === 0) {
+    if (project.obstacles.some(obstacle => !containsObstacle(next, obstacle))) {
+      return toast('Po usunięciu narożnika przeszkoda wychodziłaby poza obrys.');
+    }
+    changeGeometry(next, project.obstacles, 'custom');
+  } else {
+    if (!containsObstacle(project.room, next)) return toast('Po usunięciu narożnika przeszkoda wychodziłaby poza obrys.');
+    changeGeometry(project.room, project.obstacles.map((obstacle, i) => i === shape - 1 ? next : obstacle), project.template);
+  }
+  selectedWall = undefined;
+}
+
 svg.addEventListener('contextmenu', event => {
   if (draft || planTool || drag) return;
+  const corner = event.target.closest('.vertex');
+  if (corner) {
+    // Right-clicking a corner selects it (highlighted until the menu closes) and offers deleting it.
+    svg.querySelectorAll('.vertex-selected').forEach(element => element.classList.remove('vertex-selected'));
+    corner.classList.add('vertex-selected');
+    openPlanMenu(event, 'Usuń narożnik', () => removeVertex(Number(corner.dataset.shape), Number(corner.dataset.vertex)));
+    return;
+  }
   const obstacle = event.target.closest('[data-obstacle]');
   if (obstacle) {
     openPlanMenu(event, 'Przesuń przeszkodę', () => {
@@ -1456,7 +1601,24 @@ $('#importFile').addEventListener('change', async event => {
   }
 });
 
+// Light / dark theme: the choice is kept in this browser; without one the system setting decides (see index.html).
+const themeKey = 'planer-podlogi:theme';
+function applyTheme(theme, save = false) {
+  const dark = theme === 'dark';
+  const button = $('#theme');
+  document.documentElement.dataset.theme = theme;
+  button.dataset.icon = dark ? 'sun' : 'moon';
+  button.dataset.tip = dark ? 'Przełącz na jasny motyw' : 'Przełącz na ciemny motyw';
+  button.setAttribute('aria-label', button.dataset.tip);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#161920' : '#f3f4f7');
+  showIcons();
+  if (!save) return;
+  try { localStorage.setItem(themeKey, theme); } catch { /* storage unavailable: the choice lasts until reload */ }
+}
+$('#theme').addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true));
+
 showIcons();
+applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 syncInputs();
 view.fit(project.room);
 render();

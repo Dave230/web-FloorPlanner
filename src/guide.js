@@ -21,7 +21,7 @@ const steps = [
     items: [
       ['Rozmiar', 'długość i szerokość panela w mm oraz dylatacja przy ścianach. Przełącznik „Płytki” zamienia dylatację na fugę (1–4 mm).'],
       ['Wzór', 'Prosty (przesunięcie rzędów: ekonomiczne, cegiełka 1/2 albo schodkowe 1/3), Jodełka, Chevron (końce cięte pod 45° lub 60°) i Koszyk (bloki po 2–6 elementów, długość musi być wielokrotnością szerokości).'],
-      ['Kierunek', 'obraca cały układ (0°, 90° lub 45°, zależnie od wzoru). Jodełka ma też odbicie lustrzane.'],
+      ['Kierunek', 'obraca cały układ (0°, 90° lub 45°, a w jodełce 45°, 90° lub 135°). Jodełka ma też odbicie lustrzane.'],
       ['Rozmieszczenie', 'ikona ze strzałkami przeciąga cały wzór po rzucie. Dokładne przesunięcie X/Y i minimalne długości docinków ustawisz w „Docinki i przesunięcie układu”.'],
       ['Sprawdzanie', 'w trybie kursora kliknij element, żeby zobaczyć jego wymiary, numer rzędu i ostrzeżenia, na przykład o zbyt krótkiej docince.']
     ]
@@ -60,6 +60,7 @@ const steps = [
     lead: 'Przycisk „Instrukcja montażu” numeruje elementy rzędami od punktu startowego i przygotowuje materiały do układania.',
     items: [
       ['Rzut i karty', 'numerowany rzut z lupą oraz karty docinków z wymiarami, odciętą częścią i mapką miejsca w pomieszczeniu. Filtr „Pokaż” wybiera docinki, pozostałe elementy albo wszystko.'],
+      ['Start montażu', 'kliknij panel na rzucie i wybierz „Zacznij stąd”. Numeracja i kolejność kart zaczną się od niego, a układ się nie zmieni. Panel nie musi być cały.'],
       ['Postęp', 'odhaczaj „Zamontowany” przy kolejnych elementach. Zaznaczenia zapisują się w projekcie.'],
       ['PDF', 'duży rzut na pierwszej stronie A4, powiększone fragmenty, karty docinków i stopka z numerami stron.'],
       ['CSV i SVG', 'lista elementów do Excela oraz rzut z numerami w rzeczywistych milimetrach.'],

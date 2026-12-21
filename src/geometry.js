@@ -384,7 +384,7 @@ export function planLayout(surface, settings, anchor = [0, 0]) {
   const empty = { pieces: [], needed: 0, reused: 0, waste: 0, warnings: 0, rotation: 0 };
   if (!surface.length) return { ...empty, message: 'Po odjęciu dylatacji i przeszkód nie ma miejsca na ' + kind + '.' };
   if (pattern === 'herringbone' && length <= width) return { ...empty, message: 'W jodełce długość musi być większa od szerokości.' };
-  // Jodełka 90° uses board axes parallel/perpendicular to X; 45° rotates the whole pattern.
+  // Jodełka 90° uses board axes parallel/perpendicular to X; 45° and 135° rotate the whole pattern.
   if (pattern === 'chevron' && length <= width) return { ...empty, message: 'W chevronie długość musi być większa od szerokości.' };
   if (pattern === 'basket') {
     // A block is a square of k planks: length = k * width (+ the grout between k planks).

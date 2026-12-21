@@ -215,10 +215,11 @@ export function createInstallation(getProject, notifyEdit) {
     try {
       const done = doneSet();
       const { buildInstructionPdf } = await import('./pdf.js');
+      const scope = $('pdfScope').value;
       const bytes = await buildInstructionPdf({
-        project, items, visible: visiblePieces(done), done, start: startPoint, grout, mode: filter.value
+        project, items, visible: visiblePieces(done), done, start: startPoint, grout, mode: filter.value, scope
       });
-      downloadFile(new Blob([bytes], { type: 'application/pdf' }), safeFileName(project.name) + ' - instrukcja montażu.pdf');
+      downloadFile(new Blob([bytes], { type: 'application/pdf' }), safeFileName(project.name) + (scope === 'plan' ? ' - rzut.pdf' : ' - instrukcja montażu.pdf'));
     } catch (problem) {
       console.error(problem);
       error.textContent = 'Nie udało się utworzyć PDF. Spróbuj ponownie.';
@@ -241,9 +242,9 @@ export function createInstallation(getProject, notifyEdit) {
     const variant = currentVariant(project);
     result = variantLayout(project, variant);
     const { minCut, minWidth, minJoint, ...placement } = variant.settings;
-    signature = JSON.stringify([project.room, project.obstacles, projectJoints(project), variant.material, variant.start, placement]);
+    signature = JSON.stringify([project.room, project.obstacles, projectJoints(project), variant.material, variant.start, variant.mountStart, placement]);
     grout = variant.settings.grout ?? 0;
-    startPoint = variant.start ?? project.room[0];
+    startPoint = variant.mountStart ?? variant.start ?? project.room[0];
     items = orderPieces(result, startPoint).map(piece => {
       const world = piece.polygon.map(ring => ring.map(point => worldPoint(point, result)));
       return { ...piece, world, worldBox: bounds(world[0]) };

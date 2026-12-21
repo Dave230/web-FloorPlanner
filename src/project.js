@@ -15,18 +15,49 @@ export const limits = {
   offsetX: [-100000, 100000], offsetY: [-100000, 100000]
 };
 
+// Doors and the on-site measurements of the "Poddasze" template. Every measurement is a "Pomiar" mark: its label
+// holds the value that was measured, and the plan adds the length the fitted outline gives, so both can be compared.
+const atticMarks = (() => {
+  const A = [0, 0], B = [9034, 0], C = [8930, 6309];
+  const E = [2110, 3975], F = [2110, 5135], G = [5189, 5135];
+  const pillarTL = [5380, 2869], pillarTR = [6370, 2869], pillarBR = [6370, 3149];
+  const ruler = (label, a, b) => ({ type: 'ruler', label, points: [a, b], width: 10, height: 0 });
+  return [
+    { type: 'door', label: 'Drzwi na strych', points: [E, F], width: 1160, height: 2050 },
+    { type: 'door', label: 'Drzwi do łazienki', points: [[3990, 5135], [3100, 5135]], width: 890, height: 2050 },
+    ruler('zmierzono ok. 10,9 m', A, C),
+    ruler('zmierzono ok. 8,7 m', B, F),
+    ruler('zmierzono 8,00 m', B, E),
+    ruler('zmierzono 6,48 m', B, G),
+    ruler('zmierzono 8,13 m', A, [6310, 5135]),
+    ruler('zmierzono 3,95 m', B, pillarTR),
+    ruler('zmierzono 4,68 m', B, pillarTL),
+    ruler('zmierzono 4,01 m', F, pillarTL),
+    ruler('zmierzono 4,73 m', F, pillarBR),
+    ruler('zmierzono 2,85 m', [5800, 0], [5800, 2869]),
+    ruler('zmierzono 3,17 m', [6340, 3149], [6340, 6309]),
+    ruler('zmierzono 2,65 m', [6370, 3009], [8984, 3009])
+  ];
+})();
+
 export function templateGeometry(template) {
   if (template === 'attic') {
     return {
-      // The stair partition is an indentation in the floor, not a movable column.
-      // Across the lower edge: 1020 mm clear landing + 90 mm wall + 2700 mm clear floor.
+      // Plan fitted (least squares) to the on-site measurements: the wall lengths and the diagonals below.
+      // Inner walls are exactly vertical/horizontal; the right wall leans (top 9034 wide, bottom 8930 wide).
+      // The stair partition (100 mm) and the 1000 mm step by the bathroom are notches in the floor. The partition
+      // ends level with the bathroom corner (y = 5135); the floor right of it runs 174 mm lower, to the bottom wall.
+      // The bathroom wall is straight: the rounded bump on the sketch is the swing of the bathroom door (see marks).
       room: [
-        [0, 0], [9050, 0], [9050, 6100],
-        [6350, 6100], [6350, 5100], [6260, 5100], [6260, 6100], [5240, 6100],
-        [5240, 5100], [2100, 5100], [2100, 3950], [0, 3950]
+        [0, 0], [9034, 0], [8930, 6309],
+        [6310, 6309], [6310, 5135], [6210, 5135], [6210, 6135], [5189, 6135],
+        [5189, 5135], [2110, 5135], [2110, 3975], [0, 3975]
       ],
-      obstacles: [],
-      slopes: [rectangle(0, 0, 2000, 3950), rectangle(7050, 0, 2000, 6100)],
+      marks: atticMarks.map(mark => ({ ...mark, points: mark.points.map(point => [...point]) })),
+      // Pillar 990 x 280 mm, about 2870 mm from the gable wall (top) and 2610 mm from the right wall.
+      obstacles: [rectangle(5380, 2869, 990, 280)],
+      // Two 2000 mm strips under the slopes; the right one follows the leaning wall.
+      slopes: [rectangle(0, 0, 2000, 3975), [[7034, 0], [9034, 0], [8930, 6309], [6930, 6309]]],
       template
     };
   }
@@ -56,8 +87,15 @@ export function newProject() {
 
 export const patternLabels = { straight: 'Prosty', herringbone: 'Jodełka', chevron: 'Chevron', basket: 'Koszyk' };
 
+// Spare material to add to the estimate: more for layouts with many cuts (diagonal, herringbone, chevron,
+// basket) and for floors with slopes, less for a plain straight layout.
+export function reserveAdvice(settings, hasSlopes) {
+  const plain = settings.pattern === 'straight' && settings.angle !== 45 && !hasSlopes;
+  return plain ? '5–10%' : '10–15%';
+}
+
 export function angles(pattern) {
-  if (pattern === 'herringbone') return [45, 90];
+  if (pattern === 'herringbone') return [45, 90, 135];
   if (pattern === 'chevron') return [0, 90];
   return [0, 90, 45];
 }
@@ -71,6 +109,49 @@ function validSettings(settings, tiles = false) {
     && Object.entries(limits).every(([name, [min, max]]) => Number.isInteger(settings[name]) && settings[name] >= min && settings[name] <= max);
 }
 
+// Earlier versions of the "Poddasze" template. A saved project whose floor plan is exactly one of them is
+// moved to the current template; any project the user changed by hand is left alone.
+const legacyAtticRooms = new Set([
+  [[0, 0], [9050, 0], [9050, 6100], [6350, 6100], [6350, 5100], [6260, 5100], [6260, 6100], [5240, 6100], [5240, 5100], [2100, 5100], [2100, 3950], [0, 3950]],
+  [[0, 0], [9034, 0], [8940, 6297], [6320, 6297], [6320, 5120], [6220, 5120], [6220, 6297], [5200, 6297], [5200, 5120], [4000, 5120],
+    [4000, 4990], [3110, 4990], [3110, 5120], [2120, 5120], [2120, 3959], [0, 3959]],
+  [[0, 0], [9034, 0], [8940, 6297], [6320, 6297], [6320, 4899], [6220, 4899], [6220, 6109], [5200, 6109], [5200, 5109], [2120, 5109],
+    [2120, 3959], [0, 3959]],
+  [[0, 0], [9034, 0], [8940, 6297], [6320, 6297], [6320, 5109], [6220, 5109], [6220, 6109], [5200, 6109], [5200, 5109], [2120, 5109],
+    [2120, 3959], [0, 3959]]
+].map(room => JSON.stringify(room)));
+const markKey = mark => JSON.stringify([mark.type, mark.label, mark.points, mark.width, mark.height]);
+// The two doors the template had before the measurements were added.
+const legacyAtticMarks = new Set([
+  { type: 'door', label: 'Drzwi na strych', points: [[2120, 3959], [2120, 5109]], width: 1150, height: 2050 },
+  { type: 'door', label: 'Drzwi do łazienki', points: [[4000, 5109], [3110, 5109]], width: 890, height: 2050 }
+].map(markKey));
+const legacyAtticObstacles = new Set(['[]', JSON.stringify([rectangle(5299, 2850, 990, 280)])]);
+const legacyAtticSlopes = new Set([
+  JSON.stringify([rectangle(0, 0, 2000, 3950), rectangle(7050, 0, 2000, 6100)]),
+  JSON.stringify([rectangle(0, 0, 2000, 3959), [[7034, 0], [9034, 0], [8940, 6297], [6940, 6297]]])
+]);
+
+function upgradeAttic(project) {
+  if (project.template !== 'attic' || !legacyAtticRooms.has(JSON.stringify(project.room))) return project;
+  const fresh = templateGeometry('attic');
+  // Marks the user added are kept; the template's own (old doors) are replaced by the current doors and measurements.
+  const own = project.planning.marks.filter(mark => !legacyAtticMarks.has(markKey(mark)));
+  const ownDoors = own.some(mark => mark.type === 'door');
+  return {
+    ...project,
+    room: fresh.room,
+    obstacles: legacyAtticObstacles.has(JSON.stringify(project.obstacles)) ? fresh.obstacles : project.obstacles,
+    slopes: legacyAtticSlopes.has(JSON.stringify(project.slopes)) ? fresh.slopes : project.slopes,
+    wallPriorities: [],
+    planning: {
+      ...project.planning,
+      symmetry: [],
+      marks: [...own, ...fresh.marks.filter(mark => !(ownDoors && mark.type === 'door'))]
+    }
+  };
+}
+
 export function validateProject(source) {
   const s = source?.settings;
   if (source?.version !== 1 || typeof source.name !== 'string' || source.name.length > 80
@@ -80,7 +161,7 @@ export function validateProject(source) {
       || (source.tileSettings !== undefined && !validSettings(source.tileSettings, true))) {
     throw new Error('Plik nie zawiera prawidłowego projektu Planera podłogi.');
   }
-  return {
+  return upgradeAttic({
     version: 1,
     id: typeof source.id === 'string' && /^[\da-f-]{36}$/i.test(source.id) ? source.id : crypto.randomUUID(),
     name: source.name.trim() || 'Bez nazwy',
@@ -98,5 +179,5 @@ export function validateProject(source) {
       ? { ...source.tileSettings, mirror: source.tileSettings.mirror === true, cutAngle: source.tileSettings.cutAngle === 60 ? 60 : 45 }
       : defaultTiles(),
     settings: { ...s, mirror: s.mirror === true, cutAngle: s.cutAngle === 60 ? 60 : 45 }
-  };
+  });
 }

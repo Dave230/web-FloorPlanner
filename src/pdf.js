@@ -66,7 +66,8 @@ function median(values) {
   return sorted[Math.floor(sorted.length / 2)] ?? 1;
 }
 
-export async function buildInstructionPdf({ project, items, visible, done, start, grout, mode }) {
+// scope 'full': plan, zoomed fragments and the cut cards. scope 'plan': only the plan pages (no cards).
+export async function buildInstructionPdf({ project, items, visible, done, start, grout, mode, scope = 'full' }) {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   const [regular, bold] = await Promise.all([load(regularUrl), load(boldUrl)]).then(([r, b]) =>
@@ -129,7 +130,7 @@ export async function buildInstructionPdf({ project, items, visible, done, start
 
   // Page 1: the whole floor plan on a landscape A4 page.
   const overview = addPage(LANDSCAPE);
-  const { width: lw, height: lh } = heading(overview, 'Instrukcja montażu', [
+  const { width: lw, height: lh } = heading(overview, scope === 'plan' ? 'Rzut z numeracją elementów' : 'Instrukcja montażu', [
     project.name, items.length + ' elementów', 'docinki: ' + cuts.length, 'zamontowano: ' + doneCount
   ].join(' · '));
   const planArea = { x: MARGIN + 16, y: FOOTER + 36, w: lw - 2 * MARGIN - 16, h: lh - MARGIN - HEADER - FOOTER - 40 };
@@ -196,7 +197,7 @@ export async function buildInstructionPdf({ project, items, visible, done, start
   }
 
   // Cards: one per piece with dimensions, the removed part and its location in the room.
-  if (visible.length) {
+  if (scope === 'full' && visible.length) {
     const columns = 3, gap = 10, cardHeight = 168;
     const cardWidth = (PORTRAIT[0] - 2 * MARGIN - gap * (columns - 1)) / columns;
     const title = mode === 'cuts' ? 'Docinki do wykonania' : mode === 'remaining' ? 'Pozostałe elementy' : 'Wszystkie elementy';
