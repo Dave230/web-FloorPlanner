@@ -5,14 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f4f7">
   <script>try{var t=localStorage.getItem("planer-podlogi:theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}</script>
-  <title>Planer podłogi</title>
+  <title>Floor Planner</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand"><span class="brand-mark" data-icon="floor" aria-hidden="true"></span>Floor Planner</div>
+      <div class="brand">
+        <img class="brand-logo" src="/logo.png" width="38" height="38" alt="">
+        <div class="brand-text">
+          <span class="brand-name">Floor Planner</span>
+          <div class="project-line">
+            <span class="save-dot" id="saveDot" aria-hidden="true"></span>
+            <label class="project-name" data-tip="Nazwa projektu. Kliknij, aby ją zmienić."><input id="projectName" maxlength="80" aria-label="Nazwa projektu"></label>
+            <span class="save-text" id="saveState" role="status" data-tip="Projekt zapisuje się automatycznie w tej przeglądarce. Pomarańczowy znaczy, że zapis trwa albo się nie udał.">zapisano</span>
+          </div>
+        </div>
+      </div>
       <div class="actions">
-        <div class="top-tools"><button id="openGuide" data-tip="Krótka instrukcja obsługi aplikacji"><span data-icon="info"></span> Jak używać</button><button id="theme" type="button" class="icon-only" data-tip="Ciemny motyw" aria-label="Ciemny motyw"><span data-icon="moon"></span></button></div>
+        <div class="top-tools"><button id="openGuide" class="icon-only" data-tip="Jak używać: krótka instrukcja obsługi" aria-label="Jak używać"><span data-icon="info"></span></button><button id="theme" type="button" class="icon-only" data-tip="Ciemny motyw" aria-label="Ciemny motyw"><span data-icon="moon"></span></button></div>
         <button id="openProjects"><span data-icon="folder"></span> Projekty</button>
         <button id="share" data-tip="Skopiuj link z całym projektem"><span data-icon="link"></span> Udostępnij</button>
         <button id="export"><span data-icon="export"></span> Eksportuj</button>
@@ -21,10 +34,6 @@
     </div>
   </header>
   <main>
-    <div class="intro">
-      <p>Zaplanuj układ paneli i sprawdź docinki przed montażem.</p>
-      <label class="project-name" data-tip="Nazwa projektu"><span data-icon="file"></span><input id="projectName" maxlength="80" aria-label="Nazwa projektu"><span data-icon="edit"></span></label>
-    </div>
     <aside id="welcome" class="welcome" hidden>
       <p id="welcomeText"></p>
       <div class="welcome-actions">
@@ -34,17 +43,31 @@
     </aside>
     <div class="workspace" id="workspace">
       <section class="canvas-card" aria-labelledby="planHeading">
+        <h2 id="planHeading" class="visually-hidden">Rzut podłogi</h2>
         <div class="canvas-top">
-          <div class="canvas-title"><span data-icon="plan"></span><h2 id="planHeading">Rzut podłogi</h2></div>
-          <div class="plan-summary" id="planSummary" aria-live="polite"></div>
           <div class="canvas-tools" aria-label="Narzędzia rzutu">
-            <button type="button" class="tool active" data-mode="inspect" aria-label="Wskaż panel" aria-describedby="inspectTip"><span data-icon="cursor"></span><span class="tool-tip" id="inspectTip" role="tooltip">Sprawdź wymiary, numer rzędu i ostrzeżenia.</span></button>
-            <button type="button" class="tool" data-mode="pan" aria-label="Przesuń widok" aria-describedby="panTip"><span data-icon="hand"></span><span class="tool-tip" id="panTip" role="tooltip">Przeciągnij widok bez zmiany układu.</span></button>
-            <button type="button" class="tool" data-mode="move" aria-label="Przesuń układ paneli" aria-describedby="moveTip"><span data-icon="move"></span><span class="tool-tip" id="moveTip" role="tooltip">Przesuń wzór względem ścian i przelicz docinki.</span></button>
-            <button type="button" class="tool" data-mode="edit" aria-label="Przesuń wierzchołek obrysu" aria-describedby="editTip"><span data-icon="nodes"></span><span class="tool-tip" id="editTip" role="tooltip">Edytuj narożniki, ściany, skosy i przeszkody.</span></button>
+            <button type="button" class="tool active" data-mode="inspect" aria-label="Wskaż panel" aria-describedby="inspectTip"><span data-icon="cursor"></span><span class="tool-label">Wybierz</span><span class="tool-tip" id="inspectTip" role="tooltip">Sprawdź wymiary, numer rzędu i ostrzeżenia.</span></button>
+            <button type="button" class="tool" data-mode="pan" aria-label="Przesuń widok" aria-describedby="panTip"><span data-icon="hand"></span><span class="tool-label">Przesuń widok</span><span class="tool-tip" id="panTip" role="tooltip">Przeciągnij widok bez zmiany układu.</span></button>
+            <button type="button" class="tool" data-mode="move" aria-label="Przesuń układ paneli" aria-describedby="moveTip"><span data-icon="move"></span><span class="tool-label">Przesuń układ</span><span class="tool-tip" id="moveTip" role="tooltip">Przesuń wzór względem ścian i przelicz docinki.</span></button>
+            <button type="button" class="tool" data-mode="edit" aria-label="Przesuń wierzchołek obrysu" aria-describedby="editTip"><span data-icon="nodes"></span><span class="tool-label">Edytuj obrys</span><span class="tool-tip" id="editTip" role="tooltip">Edytuj narożniki, ściany, skosy i przeszkody.</span></button>
             <button type="button" class="tool" id="toggleSidebar" data-tip="Ukryj panel z ustawieniami" aria-label="Ukryj panel z ustawieniami" aria-controls="settingsSidebar" hidden><span data-icon="sidebar"></span></button>
           </div>
+          <div class="history-tools" role="group" aria-label="Historia zmian">
+            <button type="button" class="tool" id="undo" aria-label="Cofnij" data-tip="Cofnij (Ctrl+Z)"><span data-icon="undo"></span></button>
+            <button type="button" class="tool" id="redo" aria-label="Ponów" data-tip="Ponów (Ctrl+Y)"><span data-icon="redo"></span></button>
+          </div>
+          <label class="snap snap-chip" id="snapChip" hidden data-tip="Przyciąganie do siatki 50 mm: podczas rysowania i przeciągania punkty ustawiają się co 50 mm. Wyłącz, aby ustawiać je co 1 mm."><input id="snap" type="checkbox" checked> Przyciągaj do 50 mm</label>
+          <div class="top-info" id="legendInfo">
+            <div class="legend"><span><i class="swatch plank" id="materialSwatch"></i><span id="materialLegend">Panel</span></span><span><i class="swatch trim"></i>Docinka</span><span><i class="swatch warn"></i>Ostrzeżenie</span><span><i class="swatch obstacle"></i>Przeszkoda</span><span id="slopeLegend" hidden><i class="swatch slope"></i>Skos</span></div>
+            <label class="snap" id="rulersLabel" hidden><input id="showRulers" type="checkbox" checked> Pomiary</label>
+          </div>
+          <div class="mode-info" id="drawingTip" hidden>
+            <span class="mode-badge"><span class="pulse-dot"></span><span id="modeLabel">Tryb edycji</span></span>
+            <span id="drawingText" class="mode-hint"></span><output id="openingMeasure" hidden></output>
+            <button type="button" id="cancelShape">Anuluj (Esc)</button><button type="button" id="finishShape" class="primary">Zakończ</button>
+          </div>
         </div>
+        <div class="plan-summary" id="planSummary" aria-live="polite"></div>
         <div class="drawing">
           <svg id="plan" xmlns="http://www.w3.org/2000/svg" aria-label="Interaktywny rzut pomieszczenia">
             <defs>
@@ -74,14 +97,6 @@
             </button>
           </div>
           <div class="scale" id="scale"></div>
-          <div class="drawing-tip" id="drawingTip" hidden>
-            <span id="drawingText"></span><output id="openingMeasure" hidden></output><button id="finishShape" class="primary">Zakończ</button><button id="cancelShape">Anuluj</button>
-          </div>
-        </div>
-        <div class="canvas-footer">
-          <div class="legend"><span><i class="swatch plank" id="materialSwatch"></i><span id="materialLegend">Panel</span></span><span><i class="swatch trim"></i>Docinka</span><span><i class="swatch warn"></i>Ostrzeżenie</span><span><i class="swatch obstacle"></i>Przeszkoda</span><span id="slopeLegend" hidden><i class="swatch slope"></i>Skos</span></div>
-          <label class="snap" id="rulersLabel" hidden><input id="showRulers" type="checkbox" checked> Pomiary</label>
-          <label class="snap"><input id="snap" type="checkbox" checked> Siatka 50 mm</label>
         </div>
         <div class="inspector"><span data-icon="info"></span><output id="panelInfo">Wskaż panel, aby sprawdzić wymiary i numer rzędu.</output><button type="button" id="mountStart" class="inspector-action" data-tip="Numeracja montażu zacznie się od tego panela, układ się nie zmieni" hidden>Zacznij stąd</button></div>
         <section id="clearances" class="clearances" hidden aria-label="Odległości przeszkody od ścian">
@@ -123,7 +138,7 @@
           </div>
           <div class="split">
             <label>Kierunek<select data-key="angle" id="angle"></select></label>
-            <label id="panelGapField">Dylatacja <span class="unit"><input data-key="gap" type="number" min="0" max="1000" step="1" required><span>mm</span></span></label>
+            <label id="panelGapField">Dylatacja <span class="unit"><input data-key="gap" type="number" min="0" max="1000" step="1" required><span>mm</span></span><small class="hint">Szczelina przy ścianach i przeszkodach.</small></label>
             <label id="groutField" hidden>Fuga<select id="grout" data-key="grout"></select></label>
           </div>
           <label id="cutAngleField" hidden>Kąt cięcia końców<select data-key="cutAngle" id="cutAngle"><option value="45">45°</option><option value="60">60°</option></select></label>
@@ -132,14 +147,14 @@
           <details id="advanced">
             <summary>Docinki i przesunięcie układu</summary>
             <div class="split">
-              <label>Min. docinka<span class="unit"><input data-key="minCut" type="number" min="0" max="20000" step="1" required><span>mm</span></span></label>
-              <label>Min. szerokość<span class="unit"><input data-key="minWidth" type="number" min="0" max="20000" step="1" required><span>mm</span></span></label>
-              <label>Min. mijanka<span class="unit"><input data-key="minJoint" type="number" min="0" max="20000" step="1" required><span>mm</span></span></label>
+              <label>Min. docinka<span class="unit"><input data-key="minCut" type="number" min="0" max="20000" step="1" required><span>mm</span></span><small class="hint">Krótsza docinka dostaje ostrzeżenie.</small></label>
+              <label>Min. szerokość<span class="unit"><input data-key="minWidth" type="number" min="0" max="20000" step="1" required><span>mm</span></span><small class="hint">Węższa docinka dostaje ostrzeżenie.</small></label>
+              <label>Min. mijanka<span class="unit"><input data-key="minJoint" type="number" min="0" max="20000" step="1" required><span>mm</span></span><small class="hint">Najmniejszy odstęp łączeń w sąsiednich rzędach.</small></label>
             </div>
             <div id="tileGapField" hidden></div>
             <div class="split">
-              <label>Przesunięcie X<span class="unit"><input data-key="offsetX" type="number" min="-100000" max="100000" step="1" required><span>mm</span></span></label>
-              <label>Przesunięcie Y<span class="unit"><input data-key="offsetY" type="number" min="-100000" max="100000" step="1" required><span>mm</span></span></label>
+              <label>Przesunięcie X<span class="unit"><input data-key="offsetX" type="number" min="-100000" max="100000" step="1" required><span>mm</span></span><small class="hint">Plus przesuwa układ w prawo.</small></label>
+              <label>Przesunięcie Y<span class="unit"><input data-key="offsetY" type="number" min="-100000" max="100000" step="1" required><span>mm</span></span><small class="hint">Plus przesuwa układ w dół.</small></label>
             </div>
             <button id="resetOffset" class="link">Wyzeruj przesunięcie</button>
           </details>
@@ -159,11 +174,12 @@
           </div>
         </section>
         <section class="settings-card">
-          <div class="section-title"><span data-icon="plan"></span><h2>Projekt i montaż</h2></div>
+          <div class="section-title"><span data-icon="plan"></span><h2>Elementy i montaż</h2></div>
           <div class="split">
-            <button type="button" id="undo">Cofnij</button><button type="button" id="redo">Ponów</button>
-            <button type="button" id="openPlanning">Narzędzia rzutu i elementy dodatkowe</button><button type="button" id="openVariants">Warianty układu</button>
+            <button type="button" id="openPlanning" data-tip="Pomiary, linia montażowa, strefa priorytetowa, drzwi, okna, dylatacje i punkt startowy">Pomiary i oznaczenia</button>
+            <button type="button" id="openFurniture" data-tip="Sofa, szafa, łóżko i szafka RTV na rzucie">Wyposażenie</button>
           </div>
+          <button type="button" id="openVariants">Warianty układu</button>
           <button type="button" id="openInstallation" class="primary">Instrukcja montażu</button>
         </section>
       </aside>
@@ -174,7 +190,7 @@
       <div><span class="stat-icon" data-icon="area"></span><div><h2>Powierzchnia netto</h2><strong id="area">—</strong><small>Bez przeszkód</small></div></div>
       <div><span class="stat-icon" data-icon="floor"></span><div><h2 id="neededTitle">Panele do kupienia</h2><strong id="needed">—</strong><small id="reuse">Szacunek bez zapasu</small></div></div>
       <div><span class="stat-icon" data-icon="cut"></span><div><h2>Szacowany odpad</h2><strong id="waste">—</strong><small>Udział w kupionym materiale</small><small id="reserve" class="reserve"></small></div></div>
-      <div><span class="stat-icon amber" data-icon="warning"></span><div><h2 id="warningsTitle">Panele z ostrzeżeniem</h2><strong id="warnings">—</strong><small id="warningsDetail">Wymiary lub mijanka</small></div></div>
+      <button type="button" id="showWarnings" class="stat-button" aria-pressed="false"><span class="stat-icon amber" data-icon="warning"></span><div><h2 id="warningsTitle">Panele z ostrzeżeniem</h2><strong id="warnings">—</strong><small id="warningsDetail">Wymiary lub mijanka</small><small id="warningsAction" class="stat-action">Kliknij, aby podświetlić na rzucie</small></div></button>
     </section>
     </div>
   </main>
@@ -232,7 +248,7 @@
     <p id="projectError" class="error" role="alert"></p>
   </dialog>
   <dialog id="planningDialog">
-    <div class="dialog-head"><h2>Narzędzia rzutu i elementy dodatkowe</h2><button class="close" data-close aria-label="Zamknij"><span data-icon="close"></span></button></div>
+    <div class="dialog-head"><h2 id="planningTitle">Pomiary i oznaczenia</h2><button class="close" data-close aria-label="Zamknij"><span data-icon="close"></span></button></div>
     <form id="planToolForm" class="planning-form">
       <label>Narzędzie<select id="planKind"></select></label>
       <label id="markNameField">Nazwa<input id="markName" maxlength="80"></label>
@@ -251,8 +267,8 @@
       </div>
       <button>Zastosuj współrzędne</button>
       <button type="button" id="resetStart">Przywróć domyślny start</button>
-      <button type="button" id="toggleAllMarks">Ukryj wszystkie</button>
     </form>
+    <div class="list-actions"><button type="button" id="toggleAllMarks">Ukryj wszystkie</button></div>
     <div id="planningMarks"></div>
   </dialog>
   <dialog id="variantsDialog" class="wide-dialog">

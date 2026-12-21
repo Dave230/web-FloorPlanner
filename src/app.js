@@ -42,6 +42,9 @@ let optimization, worker, preview;
 let planTool, editedMark;
 const history = { previous: [], next: [], current: JSON.stringify(project), group: undefined };
 
+// The name field is as wide as its text, so the save state sits right after the name.
+const fitName = () => { nameInput.style.width = 'calc(' + Math.min(40, Math.max(4, nameInput.value.length + 1)) + 'ch + 12px)'; };
+
 function historyButtons() {
   $('#undo').disabled = !history.previous.length;
   $('#redo').disabled = !history.next.length;
@@ -57,7 +60,7 @@ function recordEdit(group) {
   history.current = next;
   history.group = group;
   history.next = [];
-  dirty = true;
+  dirty = true; showSaveState();
   hideWelcome();
   historyButtons();
   if (!group) queueSave();
@@ -68,11 +71,21 @@ function queueSave() {
   const revision = ++savedRevision;
   const saved = saveQueue.then(() => saveToLibrary(snapshot));
   saveQueue = saved.then(() => {
-    if (revision === savedRevision && project.id === snapshot.id && JSON.stringify(project) === JSON.stringify(snapshot)) dirty = false;
+    if (revision === savedRevision && project.id === snapshot.id && JSON.stringify(project) === JSON.stringify(snapshot)) {
+      dirty = false;
+      showSaveState();
+    }
   }).catch(() => {
     if (revision === savedRevision && project.id === snapshot.id) toast('Autozapis niedostępny. Wyeksportuj projekt do pliku JSON.');
   });
   return saved;
+}
+
+// Shows whether the open project is stored in this browser's library. Autosave runs after every edit, so the
+// "unsaved" state normally lasts a moment; it stays when saving fails.
+function showSaveState() {
+  $('.project-line').classList.toggle('is-unsaved', dirty);
+  $('#saveState').textContent = dirty ? 'niezapisano' : 'zapisano';
 }
 
 function moveHistory(redo = false) {
@@ -83,7 +96,7 @@ function moveHistory(redo = false) {
   history.current = from.pop();
   history.group = undefined;
   project = JSON.parse(history.current);
-  dirty = true;
+  dirty = true; showSaveState();
   queueSave();
   clearOptimization();
   setMode('inspect');
@@ -225,6 +238,14 @@ $('#applyPreview').addEventListener('click', () => {
   clearOptimization('Zastosowano wybrane przesunięcie.');
 });
 
+// The warnings card highlights the panels with a warning on the plan and dims the rest.
+function setWarningFocus(on) {
+  svg.classList.toggle('show-warnings', on);
+  $('#showWarnings').setAttribute('aria-pressed', String(on));
+  $('#warningsAction').textContent = on ? 'Kliknij, aby wyłączyć podświetlenie' : 'Kliknij, aby podświetlić na rzucie';
+}
+$('#showWarnings').addEventListener('click', () => setWarningFocus(!svg.classList.contains('show-warnings')));
+
 function showSidebar(visible) {
   workspace.classList.toggle('sidebar-closed', !visible);
   toggleSidebar.setAttribute('aria-expanded', String(visible));
@@ -237,7 +258,6 @@ function expandWorkspace(expanded) {
   workspace.classList.toggle('is-large', expanded);
   document.body.classList.toggle('workspace-large', expanded);
   $('.topbar').inert = expanded;
-  $('.intro').inert = expanded;
   toggleWorkspace.setAttribute('aria-pressed', String(expanded));
   const workspaceLabel = expanded ? 'Przywróć zwykły widok' : 'Powiększ obszar roboczy';
   toggleWorkspace.dataset.tip = workspaceLabel;
@@ -421,6 +441,9 @@ function render() {
   $('#waste').textContent = message.hidden ? measured(layout.waste) + '%' : '—';
   $('#reserve').textContent = message.hidden ? 'Dokup zapas: ' + reserveAdvice(settings, project.slopes.length > 0) : '';
   $('#warnings').textContent = message.hidden ? rounded(layout.warnings) : '—';
+  const warningCount = message.hidden ? layout.warnings : 0;
+  $('#showWarnings').disabled = !warningCount;
+  if (!warningCount) setWarningFocus(false);
   $('#reuse').textContent = layout.reused ? 'Z odzysku: ' + layout.reused + ' · bez zapasu' : 'Szacunek bez zapasu';
   updateSummary(message.hidden && area !== undefined ? layout : null, area);
   $('#rulersLabel').hidden = !project.planning.marks.some(mark => mark.type === 'ruler');
@@ -467,6 +490,7 @@ function scheduleRender() {
 
 function syncInputs() {
   nameInput.value = project.name;
+  fitName();
   $('#snap').checked = project.snap;
   $('#template').value = project.template;
   $('#slopeLegend').hidden = !project.slopes.length;
@@ -513,6 +537,17 @@ function syncInputs() {
   });
 }
 
+const modeNames = {
+  draw: 'Rysowanie', planning: 'Dodawanie elementu', move: 'Przesuwanie układu', edit: 'Edycja obrysu',
+  priorities: 'Ważne ściany', symmetry: 'Symetria'
+};
+const modeHints = {
+  move: 'Przeciągnij układ po rzucie. Zmienią się wartości przesunięcia X i Y.',
+  edit: 'Przeciągnij narożnik albo ścianę. Prawy przycisk dodaje i usuwa narożnik.',
+  priorities: 'Kliknij ściany, które mają wyglądać najlepiej. Kolejne kliknięcie cofa wybór.',
+  symmetry: 'Wskaż dwie przeciwległe, równoległe ściany.'
+};
+
 function setMode(nextMode) {
   closePlanMenu();
   mode = nextMode;
@@ -531,7 +566,14 @@ function setMode(nextMode) {
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
   });
-  $('#drawingTip').hidden = mode !== 'draw' && mode !== 'planning';
+  // The right side of the plan toolbar shows the legend, or what the active mode needs (hint, cancel, finish).
+  const task = mode !== 'inspect' && mode !== 'pan';
+  $('#drawingTip').hidden = !task;
+  $('#legendInfo').hidden = task;
+  $('#modeLabel').textContent = modeNames[mode] ?? '';
+  if (modeHints[mode]) $('#drawingText').textContent = modeHints[mode];
+  $('#finishShape').hidden = mode !== 'draw' && mode !== 'planning';
+  $('#snapChip').hidden = !['draw', 'planning', 'edit'].includes(mode);
   view.drawEditing(mode, draft);
   drawPlanning();
 }
@@ -608,7 +650,20 @@ const planKind = $('#planKind');
 const markName = $('#markName');
 const markWidth = $('#markWidth');
 const markHeight = $('#markHeight');
-planKind.replaceChildren(new Option('Punkt startowy', 'start'), ...Object.entries(objectLabels).map(([key, label]) => new Option(label, key)));
+// The tools dialog has two entries: measurements and markings, and furnishings (sofa, cabinet, bed, TV unit).
+const planGroups = {
+  marks: { title: 'Pomiary i oznaczenia', kinds: ['start', 'ruler', 'laser', 'zone', 'door', 'window', 'joint'] },
+  furniture: { title: 'Wyposażenie', kinds: furniture }
+};
+const groupOf = type => furniture.includes(type) ? 'furniture' : 'marks';
+let planGroup = 'marks';
+function fillKinds() {
+  const previous = planKind.value;
+  const options = planGroups[planGroup].kinds.map(key => new Option(key === 'start' ? 'Punkt startowy' : objectLabels[key], key));
+  planKind.replaceChildren(...options);
+  if (planGroups[planGroup].kinds.includes(previous)) planKind.value = previous;
+}
+fillKinds();
 
 const opening = kind => kind === 'door' || kind === 'window';
 function syncPlanningForm(defaults = false) {
@@ -645,6 +700,10 @@ function saveMark(mark, index) {
 function showPlanningDialog(index) {
   editedMark = index;
   const mark = project.planning.marks[index];
+  if (mark) planGroup = groupOf(mark.type);
+  fillKinds();
+  $('#planningTitle').textContent = planGroups[planGroup].title;
+  $('#startCoordinates').hidden = planGroup !== 'marks';
   planKind.disabled = !!mark;
   if (mark) {
     planKind.value = mark.type;
@@ -657,7 +716,8 @@ function showPlanningDialog(index) {
   $('#startCoordinates').elements.x.value = x;
   $('#startCoordinates').elements.y.value = y;
   const list = $('#planningMarks');
-  list.replaceChildren(...project.planning.marks.map((item, i) => {
+  list.replaceChildren(...project.planning.marks.flatMap((item, i) => {
+    if (groupOf(item.type) !== planGroup) return [];
     const row = document.createElement('div');
     row.className = 'saved-project';
     const name = document.createElement('div');
@@ -690,7 +750,7 @@ function showPlanningDialog(index) {
       showPlanningDialog();
     });
     row.append(name, toggle, edit, remove);
-    return row;
+    return [row];
   }));
   // The start point is not in the marks list, so it gets its own row at the top.
   const startRow = document.createElement('div');
@@ -711,9 +771,9 @@ function showPlanningDialog(index) {
     showPlanningDialog();
   });
   startRow.append(startName, startToggle);
-  list.prepend(startRow);
+  if (planGroup === 'marks') list.prepend(startRow);
   // The mounting start (set with "Zacznij stąd" on a panel) gets its own row, with hide/show and delete.
-  if (project.planning.mountStart) {
+  if (planGroup === 'marks' && project.planning.mountStart) {
     const mountRow = document.createElement('div');
     mountRow.className = 'saved-project' + (project.planning.mountStartHidden ? ' is-hidden' : '');
     const mountName = document.createElement('div');
@@ -742,9 +802,8 @@ function showPlanningDialog(index) {
     mountRow.append(mountName, mountToggle, mountRemove);
     startRow.after(mountRow);
   }
-  const anyShown = !project.planning.startHidden || (project.planning.mountStart && !project.planning.mountStartHidden)
-    || project.planning.marks.some(mark => !mark.hidden);
-  $('#toggleAllMarks').textContent = anyShown ? 'Ukryj wszystkie' : 'Pokaż wszystkie';
+  $('#toggleAllMarks').textContent = anyGroupShown() ? 'Ukryj wszystkie' : 'Pokaż wszystkie';
+  $('.list-actions').hidden = !list.children.length;
   if (!planningDialog.open) planningDialog.showModal();
 }
 
@@ -785,7 +844,8 @@ function applyStart(point) {
   scheduleRender();
 }
 
-$('#openPlanning').addEventListener('click', () => showPlanningDialog());
+$('#openPlanning').addEventListener('click', () => { planGroup = 'marks'; showPlanningDialog(); });
+$('#openFurniture').addEventListener('click', () => { planGroup = 'furniture'; showPlanningDialog(); });
 planKind.addEventListener('change', () => syncPlanningForm(true));
 $('#startCoordinates').addEventListener('submit', event => {
   event.preventDefault();
@@ -793,12 +853,19 @@ $('#startCoordinates').addEventListener('submit', event => {
   applyStart([x.valueAsNumber, y.valueAsNumber]);
   planningDialog.close();
 });
+// True when something of the open group (the start points belong to "marks") is still shown on the plan.
+function anyGroupShown() {
+  const { startHidden, mountStart, mountStartHidden, marks } = project.planning;
+  const startsShown = planGroup === 'marks' && (!startHidden || (mountStart && !mountStartHidden));
+  return startsShown || marks.some(mark => groupOf(mark.type) === planGroup && !mark.hidden);
+}
 $('#toggleAllMarks').addEventListener('click', () => {
-  const hide = !project.planning.startHidden || (project.planning.mountStart && !project.planning.mountStartHidden)
-    || project.planning.marks.some(mark => !mark.hidden);
-  project.planning.startHidden = hide;
-  project.planning.mountStartHidden = hide;
-  project.planning.marks = project.planning.marks.map(mark => ({ ...mark, hidden: hide }));
+  const hide = anyGroupShown();
+  if (planGroup === 'marks') {
+    project.planning.startHidden = hide;
+    project.planning.mountStartHidden = hide;
+  }
+  project.planning.marks = project.planning.marks.map(mark => groupOf(mark.type) === planGroup ? { ...mark, hidden: hide } : mark);
   recordEdit();
   scheduleRender();
   showPlanningDialog();
@@ -967,6 +1034,7 @@ document.querySelectorAll('[data-mode].tool').forEach(button => {
 });
 
 nameInput.addEventListener('input', () => {
+  fitName();
   project.name = nameInput.value.trim();
   recordEdit();
 });
@@ -1033,10 +1101,10 @@ $('#drawSlope').addEventListener('click', () => startDrawing('slope'));
 $('#finishShape').addEventListener('click', () => planTool ? completePlanning() : finishDrawing());
 $('#cancelShape').addEventListener('click', () => setMode('inspect'));
 document.addEventListener('keydown', event => {
-  if (geometryDialog.open || projectsDialog.open) return;
+  if (document.querySelector('dialog[open]')) return;
   if (event.key === 'Escape') {
     if (!planMenu.hidden) closePlanMenu();
-    else if (draft || planTool || mode === 'symmetry' || mode === 'priorities') setMode('inspect');
+    else if (mode !== 'inspect' && mode !== 'pan') setMode('inspect');
     else if (workspace.classList.contains('is-large')) expandWorkspace(false);
   }
   if (event.key === 'Enter' && event.target === document.body && draft?.points.length >= 3) finishDrawing();
@@ -1426,6 +1494,7 @@ $('#save').addEventListener('click', async () => {
   try {
     project.name = current.name;
     nameInput.value = current.name;
+    fitName();
     history.current = JSON.stringify(project);
     await queueSave();
     toast('Projekt zapisany w tej przeglądarce.');
@@ -1493,7 +1562,7 @@ async function loadProject(next, create = false) {
   history.current = JSON.stringify(project);
   history.group = undefined;
   historyButtons();
-  dirty = create;
+  dirty = create; showSaveState();
   syncInputs();
   setMode('inspect');
   view.fit(project.room);
@@ -1538,7 +1607,7 @@ async function renderProjectList() {
           await saveQueue;
           await removeFromLibrary(record.id);
           if (record.id === project.id) {
-            dirty = false;
+            dirty = false; showSaveState();
             const remaining = await lastProject();
             await loadProject(remaining ?? newProject());
           }

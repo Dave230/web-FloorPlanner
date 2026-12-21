@@ -16,7 +16,7 @@ Repozytorium: [github.com/Dave230/web-FloorPlanner](https://github.com/Dave230/w
 
 ## Jak używać
 
-Przy pierwszej wizycie otwiera się okno „Jak używać” z pięcioma krokami: pomieszczenie, panele i układ, optymalizacja, projekt i montaż oraz instrukcja montażu. Każdy krok ma krótką animację (WebM) pokazującą, co kliknąć. Okno otworzysz ponownie przyciskiem „Jak używać” w górnym menu. Strzałki na klawiaturze zmieniają krok, a Esc zamyka okno.
+Przy pierwszej wizycie otwiera się okno „Jak używać” z pięcioma krokami: pomieszczenie, panele i układ, optymalizacja, elementy i montaż oraz instrukcja montażu. Każdy krok ma krótką animację (WebM) pokazującą, co kliknąć. Okno otworzysz ponownie ikoną „i” w górnym menu. Strzałki na klawiaturze zmieniają krok, a Esc zamyka okno.
 
 ## Szybki start
 
@@ -43,13 +43,17 @@ Przy pierwszej wizycie otwiera się okno „Jak używać” z pięcioma krokami:
 - **Lupa:** na ekranie przybliżasz rzut kółkiem myszy lub przyciskami, przeciągasz go myszą, a dwuklik pokazuje całość. Przycisk „Pokaż na rzucie” na karcie przybliża dany element.
 - **Link:** projekt jest kompresowany i zapisany w części adresu po `#`. Po otwarciu linku aplikacja pyta, czy wczytać go jako nową kopię. Link to migawka, a postęp montażu się nie przenosi.
 
-Numeracja idzie rzędami od punktu startowego. Żeby zacząć montaż od konkretnego panela (nie musi być cały), kliknij go na rzucie i wybierz „Zacznij stąd”. Numeracja i kolejność kart zaczną się od niego, a układ się nie zmieni. Znacznik „Start montażu” da się ukryć albo usunąć w „Narzędzia rzutu i elementy dodatkowe”. Kąty na kartach opisują krawędzie względem osi elementu i nie są ustawieniem piły. Kolejność zatrzaskiwania sprawdź w instrukcji producenta.
+Numeracja idzie rzędami od punktu startowego. Żeby zacząć montaż od konkretnego panela (nie musi być cały), kliknij go na rzucie i wybierz „Zacznij stąd”. Numeracja i kolejność kart zaczną się od niego, a układ się nie zmieni. Znacznik „Start montażu” da się ukryć albo usunąć w „Pomiary i oznaczenia”. Kąty na kartach opisują krawędzie względem osi elementu i nie są ustawieniem piły. Kolejność zatrzaskiwania sprawdź w instrukcji producenta.
 
 ## Pozostałe funkcje
 
+- **Pasek nad rzutem:** narzędzia (Wybierz, Przesuń widok, Przesuń układ, Edytuj obrys), Cofnij i Ponów oraz legenda kolorów. Podczas rysowania i edycji pasek pokazuje podpowiedź, „Anuluj (Esc)”, „Zakończ” i przełącznik przyciągania do siatki 50 mm (po wyłączeniu punkty ustawiasz co 1 mm).
+- **Motyw:** jasny i ciemny, przełącznik w górnym menu. Bez wyboru działa ustawienie systemu.
+- **Zapis:** projekt zapisuje się sam w przeglądarce, a przy nazwie widać „zapisano” (zielona kropka) albo „niezapisano” (pomarańczowa).
+- **Ostrzeżenia:** kliknięcie karty z ostrzeżeniami podświetla takie elementy na rzucie. Pod szacowanym odpadem jest zalecany zapas: 5–10% dla prostego układu, 10–15% dla skosów, układu pod 45°, jodełki, chevronu i koszyka.
 - **Edycja rzutu:** przeciąganie narożników i ścian, dodawanie narożnika kliknięciem w ścianę, odległości przeszkody od ścian, przeciąganie całego układu i przesunięcie w mm. Cofanie i ponawianie: Ctrl+Z, Ctrl+Y.
 - **Ściany:** mają 10 cm grubości i są rysowane na zewnątrz obrysu, więc nie zmieniają powierzchni podłogi. Ważne ściany są podświetlone na niebiesko na całej grubości.
-- **Narzędzia rzutu i elementy dodatkowe:** pomiar, linia montażowa, strefa priorytetowa, drzwi, okna, meble i profile dylatacyjne. Otwory i meble to opis rzutu. Profile odejmują pas od powierzchni układania i wpływają na docinki. Punkt startowy ustawiasz na rzucie lub ze współrzędnych.
+- **Pomiary i oznaczenia** oraz **Wyposażenie** (dwa przyciski w sekcji „Elementy i montaż”): pomiar, linia montażowa, strefa priorytetowa, drzwi, okna i profile dylatacyjne w pierwszym oknie, a sofa, szafa, łóżko i szafka RTV w drugim. Otwory i meble to opis rzutu. Profile odejmują pas od powierzchni układania i wpływają na docinki. Punkt startowy ustawiasz na rzucie lub ze współrzędnych.
 - **Duży obszar roboczy:** rzut można rozciągnąć na całe okno (Escape wraca do widoku normalnego).
 - **Warianty:** zapisz kilka układów jednego rzutu, porównaj liczbę elementów, odpad i ostrzeżenia, a potem wczytaj wybrany.
 - **Szablon Poddasze:** rzut dopasowany metodą najmniejszych kwadratów do pomiarów z miejsca: długości ścian (góra 903,4 cm, lewa 397,5 cm, dolna lewa 211 cm, przejście na strych 116 cm, ściana łazienki 308 cm, uskok 100 cm, podest 102 cm, przegroda 10 cm) i 12 przekątnych. Ściany wewnętrzne są pionowe i poziome, a prawa ściana odchyla się o ok. 10 cm (u góry 903,4 cm, na dole 893 cm). Przegroda przy schodach kończy się równo z rogiem łazienki, a podłoga po jej prawej stronie sięga o 17 cm niżej niż pod podestem. Filar ma 99 × 28 cm. Pomiary są na rzucie jako „Pomiar” (zmierzona wartość i długość z rzutu obok siebie), a drzwi na strych i do łazienki są oznaczone jako elementy dodatkowe. Szablon ustawia jodełkę 90° z odbiciem, panele 630 × 126 mm i dwa pasy pod skosami po 200 cm. Nie odwzorowuje wyposażenia ani otworów.

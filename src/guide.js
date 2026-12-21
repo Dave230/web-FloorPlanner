@@ -8,7 +8,8 @@ const steps = [
     lead: 'Floor Planner to planer podłogi działający w przeglądarce. Układa panele lub płytki w Twoim pomieszczeniu, pokazuje docinki i szacuje odpad, a wynik widzisz od razu nad rzutem.',
     items: [
       ['Szablon rzutu', 'wybierz prostokąt, literę L, L z filarem albo poddasze. Możesz też kliknąć „Rysuj obrys” i wskazać narożniki własnego pomieszczenia.'],
-      ['Wymiary', 'włącz tryb edycji (ikona z wierzchołkami) i przeciągnij ścianę lub narożnik. Dokładne liczby wpiszesz w „Współrzędne”.'],
+      ['Wymiary', 'włącz „Edytuj obrys” na pasku nad rzutem i przeciągnij ścianę lub narożnik. Dokładne liczby wpiszesz w „Współrzędne”.'],
+      ['Pasek nad rzutem', 'ma narzędzia, „Cofnij” i „Ponów” oraz legendę kolorów. Podczas rysowania i edycji pokazuje podpowiedź, „Anuluj (Esc)”, „Zakończ” i przełącznik „Przyciągaj do 50 mm”: po jego wyłączeniu punkty ustawiasz co 1 mm.'],
       ['Przeszkody', '„Przeszkoda” (filar, kominek, wyspa) jest omijana przez układ. Odległości od ścian widać na liście pod rzutem.'],
       ['Skosy', '„Dodaj skos” zaznacza strefę pod skosem dachu. To tylko oznaczenie, więc nie zmienia powierzchni ani docinków.'],
       ['Ściany', 'mają 10 cm i są rysowane na zewnątrz obrysu, więc nie zmniejszają podłogi.']
@@ -22,8 +23,8 @@ const steps = [
       ['Rozmiar', 'długość i szerokość panela w mm oraz dylatacja przy ścianach. Przełącznik „Płytki” zamienia dylatację na fugę (1–4 mm).'],
       ['Wzór', 'Prosty (przesunięcie rzędów: ekonomiczne, cegiełka 1/2 albo schodkowe 1/3), Jodełka, Chevron (końce cięte pod 45° lub 60°) i Koszyk (bloki po 2–6 elementów, długość musi być wielokrotnością szerokości).'],
       ['Kierunek', 'obraca cały układ (0°, 90° lub 45°, a w jodełce 45°, 90° lub 135°). Jodełka ma też odbicie lustrzane.'],
-      ['Rozmieszczenie', 'ikona ze strzałkami przeciąga cały wzór po rzucie. Dokładne przesunięcie X/Y i minimalne długości docinków ustawisz w „Docinki i przesunięcie układu”.'],
-      ['Sprawdzanie', 'w trybie kursora kliknij element, żeby zobaczyć jego wymiary, numer rzędu i ostrzeżenia, na przykład o zbyt krótkiej docince.']
+      ['Rozmieszczenie', '„Przesuń układ” na pasku nad rzutem przeciąga cały wzór po rzucie. Dokładne przesunięcie X/Y i minimalne długości docinków ustawisz w „Docinki i przesunięcie układu”.'],
+      ['Sprawdzanie', 'w trybie „Wybierz” kliknij element, żeby zobaczyć jego wymiary, numer rzędu i ostrzeżenia, na przykład o zbyt krótkiej docince. Kliknięcie karty „Panele z ostrzeżeniem” pod rzutem podświetla takie elementy.']
     ]
   },
   {
@@ -39,19 +40,20 @@ const steps = [
     ]
   },
   {
-    nav: 'Projekt i montaż',
-    title: 'Projekt, warianty i narzędzia rzutu',
-    lead: 'Sekcja „Projekt i montaż” zbiera narzędzia do dopracowania rzutu przed układaniem.',
+    nav: 'Elementy i montaż',
+    title: 'Pomiary, wyposażenie i warianty',
+    lead: 'Sekcja „Elementy i montaż” zbiera narzędzia do dopracowania rzutu przed układaniem.',
     items: [
-      ['Cofnij i ponów', 'Ctrl+Z i Ctrl+Y cofają i ponawiają zmiany.'],
+      ['Zapis', 'projekt zapisuje się sam w tej przeglądarce. Przy nazwie widać zieloną kropkę i „zapisano” albo pomarańczową i „niezapisano”.'],
+      ['Cofnij i ponów', 'strzałki na pasku nad rzutem albo Ctrl+Z i Ctrl+Y.'],
       ['Warianty układu', 'zapisz kilka układów tego samego rzutu i porównaj w tabeli materiał, odpad i ostrzeżenia.'],
-      ['Narzędzia rzutu i elementy dodatkowe', 'wybierz narzędzie, ustaw wymiary i kliknij „Wskaż na rzucie”:'],
+      ['Pomiary i oznaczenia', 'wybierz narzędzie, ustaw wymiary i kliknij „Wskaż na rzucie”:'],
       ['  • Punkt startowy', 'od niego numerowane są elementy w instrukcji montażu (klik na rzucie albo współrzędne).'],
       ['  • Pomiar i linia montażowa', 'pomocnicze linie na rzucie, na przykład do mierzenia odległości lub trasowania.'],
       ['  • Strefa priorytetowa', 'obszar, w którym docinki są szczególnie niepożądane. Uwzględnia go optymalizacja.'],
       ['  • Drzwi i okno', 'oznaczają otwory na ścianie. To opis rzutu, nie zmienia układu.'],
       ['  • Dylatacja wewnętrzna', 'pas odejmowany od powierzchni układania (na przykład w przejściu). Wpływa na docinki.'],
-      ['  • Sofa, szafa, łóżko, szafka RTV', 'meble jako opis rzutu. Wszystkie elementy możesz potem edytować lub usunąć.']
+      ['Wyposażenie', 'sofa, szafa, łóżko i szafka RTV jako opis rzutu. Każdy element możesz potem edytować, ukryć albo usunąć.']
     ]
   },
   {
