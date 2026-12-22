@@ -2,7 +2,7 @@ import './style.css';
 import { bounds, containsObstacle, floorGeometry, planLayout, projectOntoEdge, rectangle, validRing, wallClearances } from './geometry.js';
 import { angles, groutSizes, newProject, patternLabels, recommendedReserve, reserveAdvice, reserveRange, templateGeometry, validateProject } from './project.js';
 import { formatMoney, formatNumber, materialCost, rolls, normalizeCosts, shoppingList, shoppingTotal, skirtingBoards, underlayCost } from './costs.js';
-import { importLibrary, lastProject, listProjects, removeFromLibrary, saveToLibrary, setActive } from './library.js';
+import { getProject, importLibrary, lastProject, listProjects, onLibraryChange, removeFromLibrary, saveToLibrary, setActive } from './library.js';
 import { createPlanView, measured, rounded } from './view.js';
 import { showIcons } from './icons.js';
 import { createCollapsibleCards } from './cards.js';
@@ -36,6 +36,9 @@ let project = newProject();
 
 let dirty = false, mode = 'inspect', draft, drag, toastTimer;
 let saveQueue = Promise.resolve(), savedRevision = 0;
+// The library revision of the open project that this tab loaded or last saved; null for a project not stored yet.
+// A save with a known revision is refused when another tab stored a newer one (see library.js saveToLibrary).
+let knownRevision = null;
 let frame = 0, cachedFloor, shownRoom, shownObstacles, lockedPanel, lastLayout;
 let geometryDraft, selectedObstacle, selectedWall, selectedSlope, shownSlopes, contextAction, skipPlanClick;
 const isTiles = () => project.material === 'tiles';
@@ -75,17 +78,55 @@ function recordEdit(group) {
 function queueSave() {
   const snapshot = structuredClone(project);
   const revision = ++savedRevision;
-  const saved = saveQueue.then(() => saveToLibrary(snapshot));
-  saveQueue = saved.then(() => {
+  const saved = saveQueue.then(() => saveToLibrary(snapshot, { expected: project.id === snapshot.id ? knownRevision ?? undefined : undefined }));
+  saveQueue = saved.then(stored => {
+    if (project.id === snapshot.id) knownRevision = stored;
     if (revision === savedRevision && project.id === snapshot.id && JSON.stringify(project) === JSON.stringify(snapshot)) {
       dirty = false;
       showSaveState();
     }
-  }).catch(() => {
-    if (revision === savedRevision && project.id === snapshot.id) toast('Autozapis niedostępny. Wyeksportuj projekt do pliku JSON.');
+  }).catch(error => {
+    if (project.id !== snapshot.id) return;
+    if (error?.name === 'ConflictError') resolveConflict();
+    else if (revision === savedRevision) toast('Autozapis niedostępny. Wyeksportuj projekt do pliku JSON.');
   });
   return saved;
 }
+
+// Another tab saved the open project. Without unsaved changes here the newer version is loaded quietly; with them
+// the user chooses: load the newer version (this tab's changes are dropped) or keep this tab's work as a copy.
+let resolving = false;
+async function resolveConflict() {
+  if (resolving) return;
+  resolving = true;
+  try {
+    const id = project.id;
+    if (window.confirm('Ten projekt zmieniono w innej karcie. OK: wczytaj nowszą wersję (Twoje niezapisane zmiany przepadną). '
+      + 'Anuluj: zapisz Twoje zmiany jako osobną kopię.')) {
+      await reloadFromLibrary(id);
+    } else {
+      openProject({ ...project, id: crypto.randomUUID(), name: project.name.slice(0, 58) + ' (kopia z innej karty)' }, true);
+      toast('Twoje zmiany zapisano jako osobną kopię. Nowsza wersja z innej karty jest w Projektach.');
+    }
+  } finally {
+    resolving = false;
+  }
+}
+
+async function reloadFromLibrary(id) {
+  const record = await getProject(id).catch(() => null);
+  if (!record || project.id !== id) { knownRevision = null; return; }
+  openProject(record);
+  toast('Projekt zmieniono w innej karcie. Wczytano nowszą wersję.');
+}
+
+onLibraryChange(async message => {
+  if (viewing || message?.id !== project.id || message.revision === knownRevision) return;
+  await saveQueue;
+  if (resolving || message.id !== project.id || message.revision === knownRevision) return;
+  if (dirty) resolveConflict();
+  else reloadFromLibrary(message.id);
+});
 
 // Shows whether the open project is stored in this browser's library. Autosave runs after every edit, so the
 // "unsaved" state normally lasts a moment; it stays when saving fails.
@@ -1773,8 +1814,9 @@ $('#save').addEventListener('click', async () => {
     history.current = JSON.stringify(project);
     await queueSave();
     toast('Projekt zapisany w tej przeglądarce.');
-  } catch {
-    toast('Nie udało się zapisać lokalnie. Użyj Eksportuj, aby zachować plik.');
+  } catch (error) {
+    // A save refused because another tab saved first is handled by resolveConflict (queueSave).
+    if (error?.name !== 'ConflictError') toast('Nie udało się zapisać lokalnie. Użyj Eksportuj, aby zachować plik.');
   }
 });
 
@@ -1851,7 +1893,14 @@ async function openSharedLink() {
 async function loadProject(next, create = false) {
   await saveQueue;
   if (dirty && !window.confirm('Bieżący projekt ma niezapisane zmiany. Przejść do innego projektu?')) return false;
+  return openProject(next, create);
+}
+
+// Shows a project without asking. `create` stores it as a new record; otherwise it is a record of the library and
+// its revision is remembered, so a later save can tell when another tab saved in between.
+function openProject(next, create = false) {
   clearOptimization();
+  knownRevision = create ? null : next.revision ?? '';
   project = validateProject(next);
   history.previous = [];
   history.next = [];

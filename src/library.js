@@ -54,13 +54,34 @@ function open() {
   return connection;
 }
 
+// Tabs of the app share one library. After every save a tab tells the others on this channel, so a tab with the
+// same project open can load the newer version instead of overwriting it later (see app.js).
+const tabId = crypto.randomUUID();
+const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('floorplanner-library') : null;
+
+export function onLibraryChange(callback) {
+  channel?.addEventListener('message', event => {
+    if (event.data?.from !== tabId) callback(event.data);
+  });
+}
+
+// Every stored record carries a random `revision`, new on each save. A tab that knows which revision it loaded can
+// ask saveToLibrary to refuse the write when another tab has stored a newer one in the meantime.
+const withMeta = record => ({ ...validateProject(record), saved: record.saved, revision: record.revision ?? '' });
+
 export async function listProjects() {
   const db = await open();
   const records = await requestResult(db.transaction('projects').objectStore('projects').getAll());
   return records.flatMap(record => {
-    try { return [{ ...validateProject(record), saved: record.saved }]; }
+    try { return [withMeta(record)]; }
     catch { return []; }
   }).sort((a, b) => String(b.saved).localeCompare(String(a.saved)));
+}
+
+export async function getProject(id) {
+  const db = await open();
+  const record = await requestResult(db.transaction('projects').objectStore('projects').get(id));
+  return record ? withMeta(record) : null;
 }
 
 export async function lastProject() {
@@ -68,7 +89,7 @@ export async function lastProject() {
   const id = await requestResult(db.transaction('settings').objectStore('settings').get('active'));
   if (!id) return (await listProjects())[0];
   const record = await requestResult(db.transaction('projects').objectStore('projects').get(id));
-  return record ? validateProject(record) : (await listProjects())[0];
+  return record ? withMeta(record) : (await listProjects())[0];
 }
 
 export async function setActive(id) {
@@ -79,14 +100,43 @@ export async function setActive(id) {
   await finished;
 }
 
-export async function saveToLibrary(source) {
+// Saves a project. With `expected` (the revision this tab loaded or last saved) the write is refused when the stored
+// record has another revision: another tab saved in between. Then nothing is written and a ConflictError is thrown.
+// Without `expected` (a new project, a copy, an import) the record is written as it is.
+export async function saveToLibrary(source, { expected } = {}) {
   const project = validateProject(structuredClone(source));
+  const record = { ...project, saved: new Date().toISOString(), revision: crypto.randomUUID() };
   const db = await open();
   const tx = db.transaction(['projects', 'settings'], 'readwrite');
   const finished = complete(tx);
-  tx.objectStore('projects').put({ ...project, saved: new Date().toISOString() });
-  tx.objectStore('settings').put(project.id, 'active');
-  await finished;
+  const store = tx.objectStore('projects');
+  let conflict = false, failure;
+  const current = store.get(project.id);
+  current.onsuccess = () => {
+    if (typeof expected === 'string' && current.result && (current.result.revision ?? '') !== expected) {
+      conflict = true;
+      tx.abort();
+      return;
+    }
+    // An exception inside a request callback does not reach the caller, so a failing put (for example a full
+    // quota) is kept and the transaction aborted; otherwise it would complete as if the project were saved.
+    try {
+      store.put(record);
+      tx.objectStore('settings').put(project.id, 'active');
+    } catch (error) {
+      failure = error;
+      tx.abort();
+    }
+  };
+  try {
+    await finished;
+  } catch (error) {
+    if (conflict) throw Object.assign(new Error('Projekt zapisano w innej karcie.'), { name: 'ConflictError' });
+    throw failure ?? error;
+  }
+  if (failure) throw failure;
+  channel?.postMessage({ id: project.id, revision: record.revision, from: tabId });
+  return record.revision;
 }
 
 export async function removeFromLibrary(id) {
