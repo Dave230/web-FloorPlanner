@@ -1,9 +1,10 @@
 import { bounds } from './geometry.js';
 import { furniture, jointPolygon } from './planning.js';
+import { grainDefs, grainFor } from './procedural.js';
 
 const svgNS = 'http://www.w3.org/2000/svg';
 const wood = ['#d3aa7c', '#dabb95', '#cda278', '#e3c39c', '#d4b28b', '#d1a878', '#dfb88a', '#cda983', '#e3c5a5'];
-const ceramic = ['#d3cdc4', '#d9d4cd', '#cdc6bb', '#d2ccc3', '#d7d1c9', '#cbc3b8', '#d1cac0', '#dbd6cf', '#ccc5ba'];
+const ceramic = ['#e6dcc8', '#ebe2d0', '#e0d4bd', '#e4d9c4', '#e8dfcb', '#ddd0b8', '#e3d8c2', '#eee6d5', '#dfd3bb'];
 const integers = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 });
 const decimal = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 1 });
 const WALL_THICKNESS = 100; // mm (10 cm)
@@ -285,18 +286,30 @@ export function createPlanView(svg) {
     clearObstacleMeasure() {
       layer('clearance').replaceChildren();
     },
-    drawPanels(layout, tiles = false) {
+    drawPanels(layout, tiles = false, { flat = false } = {}) {
       pieces = layout.pieces;
       active = null;
       const mirror = layout.mirrorX == null ? '' : 'translate(' + 2 * layout.mirrorX + ' 0) scale(-1 1) ';
       const group = node('g', { transform: mirror + 'rotate(' + layout.rotation + ')' });
+      // Drawn wood and ceramic: every piece gets a clipped drawing under its (transparent) outline.
+      // Pieces with a warning keep the flat warning colour. While the layout is dragged (lat) nothing is drawn, to stay smooth.
+      const clips = node('defs');
       pieces.forEach((piece, i) => {
+        const d = pathFor(piece.polygon);
+        const grain = !flat && !piece.reasons.length && grainFor(piece, tiles, 'clip' + i);
+        if (grain) {
+          const clip = node('clipPath', { id: 'clip' + i });
+          clip.append(node('path', { d, 'fill-rule': 'evenodd' }));
+          clips.append(clip);
+          group.append(grain);
+        }
         group.append(node('path', {
-          d: pathFor(piece.polygon), 'fill-rule': 'evenodd',
-          class: 'board' + (tiles ? ' tile' : '') + (piece.reasons.length ? ' board-warning' : piece.cut ? ' board-cut' : ''),
+          d, 'fill-rule': 'evenodd',
+          class: 'board' + (tiles ? ' tile' : '') + (grain ? ' textured' : '') + (piece.reasons.length ? ' board-warning' : piece.cut ? ' board-cut' : ''),
           fill: (tiles ? ceramic : wood)[piece.shade], 'data-piece': i
         }));
       });
+      group.prepend(grainDefs(), clips);
       layer('panel').replaceChildren(group);
     },
     drawEditing(mode, draft, cursor, editedShapes, activeVertex = null, activeWall) {

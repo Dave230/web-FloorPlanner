@@ -287,17 +287,42 @@ main { max-width: 1730px; padding: 16px clamp(16px, 3.2vw, 48px) 36px; margin: 0
 
 .settings { display: grid; gap: var(--gap); }
 .settings-card { display: grid; gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
-.section-title > span { color: var(--link); background: var(--blue-soft); border-radius: 8px; width: 32px; height: 32px; }
+.section-title > span:not(.pill) { color: var(--link); background: var(--blue-soft); border-radius: 8px; width: 32px; height: 32px; }
+.card-toggle { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.card-toggle:hover { background: transparent; }
+.coin { display: block; position: relative; flex: none; width: 32px; height: 32px; perspective: 120px; }
+.coin-face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden; transform-style: preserve-3d; }
+.coin-face.front { color: var(--link); background: var(--blue-soft); box-shadow: inset 0 0 0 1px var(--seg-on-line); transform: rotateY(0deg); }
+.coin-face.back { color: #fff; background: var(--blue); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .28); transform: rotateY(180deg); }
+.settings-card:not(.is-collapsed) .coin-face.front { transform: rotateY(-180deg); }
+.settings-card:not(.is-collapsed) .coin-face.back { transform: rotateY(0deg); }
+.cards-ready .coin-face { transition: transform .5s cubic-bezier(.3, .7, .3, 1); }
+.card-toggle:hover .coin { filter: brightness(1.12); }
+@media (prefers-reduced-motion: reduce) { .cards-ready .coin-face { transition: none; } }
+.settings-card { transition: row-gap .28s ease; }
+.settings-card.is-collapsed { row-gap: 0; }
+.card-body { display: grid; grid-template-rows: 1fr; opacity: 1; }
+/* The padding and the equal negative margin leave room for the focus ring, which overflow: hidden would otherwise cut off. */
+.card-inner { display: grid; gap: 14px; min-height: 0; overflow: hidden; padding: 8px; margin: -8px; }
+.settings-card.is-collapsed > .card-body { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+.cards-ready .card-body { transition: grid-template-rows .28s ease, opacity .2s ease, visibility 0s linear 0s; }
+.cards-ready .settings-card.is-collapsed > .card-body { transition: grid-template-rows .28s ease, opacity .2s ease, visibility 0s linear .28s; }
+@media (prefers-reduced-motion: reduce) { .settings-card, .cards-ready .card-body, .cards-ready .settings-card.is-collapsed > .card-body { transition: none; } }
 .material-heading { flex-wrap: wrap; }
 .material-switch { margin-left: auto; }
 .material-switch button { font-size: .8125rem; padding-inline: 8px; }
 #tileGapField { margin-top: 9px; }
-.has-tiles .subfloor { fill: #827a72; }
+.has-tiles .subfloor { fill: #8a8071; }
 .board.tile { stroke: none; }
-.board.tile.board-cut { fill: #b7aca0; }
+.board.tile.board-cut { fill: #cdbfa3; }
 .board.tile.inspected { fill: #9ccfff; }
-.canvas-card:has(.has-tiles) .swatch.trim { background: #b7aca0; }
-.swatch.plank.tile-swatch { background: #d3cdc4; }
+/* Drawn grain (src/procedural.js) shows through the outline; cut pieces get a darker veil so they stay easy to spot. */
+.board.textured:not(.inspected) { fill: transparent; }
+.board.textured.board-cut:not(.inspected) { fill: rgba(70, 40, 12, .24); }
+.board.tile.textured.board-cut:not(.inspected) { fill: rgba(130, 100, 60, .28); }
+#plan.show-warnings .grain { opacity: .22; }
+.canvas-card:has(.has-tiles) .swatch.trim { background: #cdbfa3; }
+.swatch.plank.tile-swatch { background: #e6dcc8; }
 #roomNote { color: var(--muted); font-size: .875rem; text-align: justify; hyphens: auto; }
 .check-field { display: flex; align-items: center; gap: 6px; }
 .check-field input { accent-color: var(--blue); }
@@ -317,8 +342,8 @@ select, .unit input, dialog input { font-size: .9375rem; font-weight: 400; }
 .split button svg { width: 15px; height: 15px; color: var(--link); }
 .shape-info { display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: .875rem; color: var(--muted); }
 .shape-info .link { min-height: 28px; font-size: .875rem; }
-.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; background: var(--seg-bg); border-radius: 9px; }
-.segmented button { background: var(--card); border-color: var(--line); min-height: 40px; border-radius: 6px; padding: 4px; font-size: .9375rem; }
+.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.segmented button { min-height: 42px; }
 .segmented button[aria-pressed="true"] { background: var(--seg-on); border-color: var(--seg-on-line); color: var(--link); }
 details { border-top: 1px solid var(--line); padding-top: 8px; }
 summary { color: var(--link); font-size: .9375rem; font-weight: 600; padding-block: 4px; }
@@ -617,4 +642,4 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
 .preview-bar button:not(.primary) { background: #303b4e; border-color: #43516a; color: #fff; }
 /* Total of the shopping list, same look as "Koszt z zapasem" */
 .cost-grand { padding: 12px 14px; }
-.cost-grand .total { padding-top: 0; border-top: 0; }
+.cost-grand .total { padding-top: 0; border-top: 0; }.error.ok { color: var(--ok); }

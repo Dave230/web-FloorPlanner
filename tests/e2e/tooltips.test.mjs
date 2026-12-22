@@ -14,7 +14,7 @@ describe('tooltips', { skip: skipReason }, () => {
   });
 
   // The tooltip must stay whole inside the window: the side panel, the toolbar and the corners used to cut it off.
-  for (const selector of ['#openPlanning', '#openFurniture', '[data-mode="inspect"]', '[data-mode="edit"]', '#fit', '#undo', '#theme', '#save', '#presetSave', '#showWarnings']) {
+  for (const selector of ['#openPlanning', '#openFurniture', '[data-mode="inspect"]', '[data-mode="edit"]', '#fit', '#undo', '#theme', '#save', '#showWarnings']) {
     test(`tooltip of ${selector} is shown whole`, async () => {
       const page = await app.open({ width: 1300, height: 800 });
       await page.$eval(selector, element => element.scrollIntoView({ block: 'center' }));

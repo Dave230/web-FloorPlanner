@@ -50,7 +50,7 @@ export async function startApp() {
     page.on('console', message => { if (message.type() === 'error') page.errors.push(message.text()); });
     page.on('dialog', dialog => { page.dialogs.push(dialog.message()); dialog.accept(answer); });
     await page.setViewport({ width, height, deviceScaleFactor: mobile ? 2 : 1, isMobile: mobile, hasTouch: mobile });
-    const defaults = { 'planer-podlogi:welcome-hidden': '1', ...(guide ? { 'planer-podlogi:guide-seen': '1' } : {}), ...(theme ? { 'planer-podlogi:theme': theme } : {}), ...storage };
+    const defaults = { 'planer-podlogi:welcome-hidden': '1', 'planer-podlogi:cards-open': '[0,1,2,3,4]', ...(guide ? { 'planer-podlogi:guide-seen': '1' } : {}), ...(theme ? { 'planer-podlogi:theme': theme } : {}), ...storage };
     // Defaults are written only once per profile, so a test can change a value and reload.
     await page.evaluateOnNewDocument(values => {
       for (const [key, value] of Object.entries(values)) if (localStorage.getItem(key) === null) localStorage.setItem(key, value);

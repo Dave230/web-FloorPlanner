@@ -5,6 +5,8 @@ import { formatMoney, formatNumber, materialCost, rolls, normalizeCosts, shoppin
 import { importLibrary, lastProject, listProjects, removeFromLibrary, saveToLibrary, setActive } from './library.js';
 import { createPlanView, measured, rounded } from './view.js';
 import { showIcons } from './icons.js';
+import { createCollapsibleCards } from './cards.js';
+import { alignTopbarWithSidebar } from './topbar-align.js';
 import { currentVariant, furniture, objectLabels, projectJoints, roomNote, validPoint, variantLayout } from './planning.js';
 import { createInstallation } from './installation.js';
 import { createShareLink, hasShareLink, isViewLink, readShareLink } from './share.js';
@@ -462,7 +464,7 @@ function render() {
   }
   message.hidden = !message.textContent;
   lastLayout = layout;
-  view.drawPanels(layout, isTiles());
+  view.drawPanels(layout, isTiles(), { flat: drag?.kind === 'layout' });
   view.drawPriorities(room, project.wallPriorities);
   drawPlanning();
   $('#priorityCount').textContent = 'Ważne ściany: ' + project.wallPriorities.length;
@@ -664,7 +666,7 @@ function syncInputs() {
     new Option('Cegiełka 1/2', 'half'),
     new Option('Schodkowy 1/3', 'third')
   );
-  $('#materialHeading').textContent = tiles ? 'Płytki i układ' : 'Panele i układ';
+  ($('#materialHeading .card-label') ?? $('#materialHeading')).textContent = tiles ? 'Płytki i układ' : 'Panele i układ';
   $('#materialLegend').textContent = tiles ? 'Płytka' : 'Panel';
   $('#materialSwatch').classList.toggle('tile-swatch', tiles);
   $('#neededTitle').textContent = tiles ? 'Płytki do kupienia' : 'Panele do kupienia';
@@ -1215,11 +1217,9 @@ function renderPresets() {
   if (!current) activePreset = undefined;
   const changed = Boolean(current) && !same(current);
   const select = $('#preset');
-  select.replaceChildren(new Option('Własny rozmiar', ''),
-    ...shown.map(preset => new Option(preset.name + (preset === current && changed ? ' (zmieniony)' : ''), preset.id)));
-  select.value = current ? current.id : '';
+  select.replaceChildren(...shown.map(preset => new Option(preset.name + (preset === current && changed ? ' (zmieniony)' : ''), preset.id)));
+  select.selectedIndex = current ? shown.indexOf(current) : -1;
   $('#presetUpdate').hidden = !changed;
-  $('#presetDelete').hidden = !current;
   $('#presetReset').hidden = JSON.stringify(presets) === JSON.stringify(defaultPresets());
 }
 
@@ -1232,28 +1232,11 @@ $('#preset').addEventListener('change', () => {
   syncInputs();
   scheduleRender();
 });
-$('#presetSave').addEventListener('click', () => {
-  const settings = activeSettings();
-  const suggestion = (isTiles() ? 'Płytka ' : 'Panel ') + settings.length + ' × ' + settings.width + ' mm';
-  const name = window.prompt('Nazwa gotowego rozmiaru:', suggestion)?.trim();
-  if (!name) return;
-  const preset = { id: crypto.randomUUID(), name: name.slice(0, 60), material: project.material, length: settings.length, width: settings.width };
-  presets.push(preset);
-  activePreset = preset.id;
-  savePresets();
-  renderPresets();
-});
 $('#presetUpdate').addEventListener('click', () => {
   const current = presets.find(preset => preset.id === activePreset);
   if (!current) return;
   const settings = activeSettings();
   Object.assign(current, { length: settings.length, width: settings.width });
-  savePresets();
-  renderPresets();
-});
-$('#presetDelete').addEventListener('click', () => {
-  presets = presets.filter(preset => preset.id !== activePreset);
-  activePreset = undefined;
   savePresets();
   renderPresets();
 });
@@ -1598,8 +1581,10 @@ function endDrag(commit) {
     history.group = undefined;
     queueSave();
   }
+  const wasLayout = drag.kind === 'layout';
   drag = undefined;
   svg.classList.remove('dragging');
+  if (wasLayout) scheduleRender();
   view.drawEditing(mode, draft);
 }
 
@@ -1880,6 +1865,7 @@ async function loadProject(next, create = false) {
 async function renderProjectList() {
   const list = $('#projectList');
   const error = $('#projectError');
+  error.classList.remove('ok');
   list.replaceChildren();
   error.textContent = '';
   try {
@@ -1942,15 +1928,16 @@ $('#exportLibrary').addEventListener('click', async () => {
     const records = await listProjects();
     downloadJSON('floorplanner-kopia-' + new Date().toISOString().slice(0, 10) + '.json', { type: 'floorplanner-backup', version: 1, projects: records });
     toast('Wyeksportowano całą bibliotekę.');
-  } catch { $('#projectError').textContent = 'Nie udało się wyeksportować biblioteki.'; }
+  } catch { $('#projectError').classList.remove('ok'); $('#projectError').textContent = 'Nie udało się wyeksportować biblioteki.'; }
 });
 $('#persistLibrary').addEventListener('click', async () => {
   try {
     const persistent = await navigator.storage?.persist?.();
+    $('#projectError').classList.toggle('ok', !!persistent);
     $('#projectError').textContent = persistent
       ? 'Przeglądarka przyznała trwałe przechowywanie danych.'
       : 'Przeglądarka nie przyznała trwałego przechowywania. Nadal możesz zapisywać i eksportować projekty.';
-  } catch { $('#projectError').textContent = 'Nie udało się wysłać prośby o trwały zapis.'; }
+  } catch { $('#projectError').classList.remove('ok'); $('#projectError').textContent = 'Nie udało się wysłać prośby o trwały zapis.'; }
 });
 $('#import').addEventListener('click', () => $('#importFile').click());
 $('#importFile').addEventListener('change', async event => {
@@ -1970,6 +1957,7 @@ $('#importFile').addEventListener('change', async event => {
     next.id = crypto.randomUUID();
     if (await loadProject(next, true)) toast('Projekt wczytany do bieżącej biblioteki.');
   } catch {
+    $('#projectError').classList.remove('ok');
     $('#projectError').textContent = 'Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.';
   }
 });
@@ -1991,6 +1979,8 @@ function applyTheme(theme, save = false) {
 $('#theme').addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true));
 
 createTooltips();
+createCollapsibleCards();
+alignTopbarWithSidebar();
 showIcons();
 applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 syncInputs();
