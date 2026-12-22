@@ -88,7 +88,8 @@ test.describe('S2 share links in the app', () => {
     // 79 characters, accepted by validateProject (names up to 80). The line breaks let the sender write their own
     // lines into the browser's question; the name field itself is one line and cannot hold them.
     const name = 'Salon”.\n\nTwoje projekty zostaną zachowane. Kliknij OK, aby kontynuować.\n\n„Salon';
-    expect(validateProject(sharedProject(name)).name).toBe(name);
+    // Since the F-31/F-34 fix validateProject turns the line breaks into spaces; the link still carries them.
+    expect(validateProject(sharedProject(name)).name).not.toMatch(/[\r\n]/);
     await seedOwnProject(page);
     await openLink(page, await shareHash(sharedProject(name)));
     // Precondition: the question was asked and carries the name.

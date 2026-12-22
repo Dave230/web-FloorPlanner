@@ -166,6 +166,13 @@ function upgradeAttic(project) {
   };
 }
 
+// A project name is one line of plain text: control characters (tab, line breaks, U+000B…) and direction marks
+// (U+200E/F, U+202A–U+202E, U+2066–U+2069) become spaces, so they cannot break the SVG export or rewrite the text
+// of a question that quotes the name. Leading and trailing spaces are dropped.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point of this pattern.
+const nameNoise = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff\ufffe\uffff]/g;
+export const cleanName = name => String(name).replace(nameNoise, ' ').replace(/ {2,}/g, ' ').trim();
+
 export function validateProject(source) {
   const s = source?.settings;
   if (source?.version !== 1 || typeof source.name !== 'string' || source.name.length > 80
@@ -178,7 +185,7 @@ export function validateProject(source) {
   return upgradeAttic({
     version: 1,
     id: typeof source.id === 'string' && /^[\da-f-]{36}$/i.test(source.id) ? source.id : crypto.randomUUID(),
-    name: source.name.trim() || 'Bez nazwy',
+    name: cleanName(source.name) || 'Bez nazwy',
     room: source.room,
     planning: normalizePlanning(source.planning, validSettings, source.room.length),
     wallPriorities: Array.isArray(source.wallPriorities)

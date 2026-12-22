@@ -1,6 +1,6 @@
 import './style.css';
 import { bounds, containsObstacle, floorGeometry, planLayout, projectOntoEdge, rectangle, validRing, wallClearances } from './geometry.js';
-import { angles, groutSizes, newProject, patternLabels, recommendedReserve, reserveAdvice, reserveRange, templateGeometry, validateProject } from './project.js';
+import { angles, cleanName, groutSizes, newProject, patternLabels, recommendedReserve, reserveAdvice, reserveRange, templateGeometry, validateProject } from './project.js';
 import { formatMoney, formatNumber, materialCost, rolls, normalizeCosts, shoppingList, shoppingTotal, skirtingBoards, underlayCost } from './costs.js';
 import { getProject, importLibrary, lastProject, listProjects, onLibraryChange, removeFromLibrary, saveToLibrary, setActive } from './library.js';
 import { createPlanView, measured, rounded } from './view.js';
@@ -1199,16 +1199,26 @@ $('#variantForm').addEventListener('submit', event => {
   showVariants();
 });
 
+// One edit of a field is one undo step: the keystrokes are grouped until the field is left (Enter, Tab or a click
+// elsewhere fires "change"). Every keystroke is still saved.
+function fieldEdit(group) {
+  recordEdit(group);
+  queueSave();
+}
+const closeFieldEdit = group => { if (history.group === group) history.group = undefined; };
+
 settingsInputs.forEach(input => {
+  const group = 'field:' + input.dataset.key;
   input.addEventListener('input', () => {
     if (!input.validity.valid) return;
     const key = input.dataset.key;
     const value = input.type === 'number' ? input.valueAsNumber : key === 'stagger' ? input.value : Number(input.value);
     activeSettings()[key] = value;
-    recordEdit();
+    fieldEdit(group);
     scheduleRender();
   });
   input.addEventListener('change', () => {
+    closeFieldEdit(group);
     if (!input.validity.valid) input.reportValidity();
   });
 });
@@ -1318,9 +1328,12 @@ document.querySelectorAll('[data-mode].tool').forEach(button => {
 
 nameInput.addEventListener('input', () => {
   fitName();
-  project.name = nameInput.value.trim();
-  recordEdit();
+  // Control and direction characters (pasted or typed) never reach the name: they break the SVG export (F-31)
+  // and the browser's questions that quote the name.
+  project.name = cleanName(nameInput.value);
+  fieldEdit('field:name');
 });
+nameInput.addEventListener('change', () => closeFieldEdit('field:name'));
 $('#snap').addEventListener('change', event => { project.snap = event.target.checked; recordEdit(); });
 // Shows or hides all "Pomiar" marks on the plan (only offered when the project has some).
 $('#showRulers').addEventListener('change', event => {
@@ -1877,8 +1890,9 @@ async function openSharedLink() {
   try {
     const shared = await readShareLink(hash);
     if (isViewLink(hash)) {
-      // A preview link opens straight into the full-screen plan for looking; nothing is saved until the recipient edits.
-      const loaded = await loadProject(shared, true);
+      // A preview link opens straight into the full-screen plan for looking; nothing is saved until the recipient edits
+      // or clicks "Edytuj kopię" (F-21), and the recipient's own project stays the one opened next time (F-22).
+      const loaded = await loadProject(shared, true, { save: false });
       if (loaded) enterPreview();
       return loaded;
     }
@@ -1890,15 +1904,16 @@ async function openSharedLink() {
   }
 }
 
-async function loadProject(next, create = false) {
+async function loadProject(next, create = false, options) {
   await saveQueue;
   if (dirty && !window.confirm('Bieżący projekt ma niezapisane zmiany. Przejść do innego projektu?')) return false;
-  return openProject(next, create);
+  return openProject(next, create, options);
 }
 
 // Shows a project without asking. `create` stores it as a new record; otherwise it is a record of the library and
-// its revision is remembered, so a later save can tell when another tab saved in between.
-function openProject(next, create = false) {
+// its revision is remembered, so a later save can tell when another tab saved in between. `save: false` (a preview)
+// shows a new project without storing it or making it the active one.
+function openProject(next, create = false, { save = true } = {}) {
   clearOptimization();
   knownRevision = create ? null : next.revision ?? '';
   project = validateProject(next);
@@ -1907,16 +1922,25 @@ function openProject(next, create = false) {
   history.current = JSON.stringify(project);
   history.group = undefined;
   historyButtons();
-  dirty = create; showSaveState();
+  dirty = create && save; showSaveState();
   syncInputs();
   setMode('inspect');
   view.fit(project.room);
   render();
   projectsDialog.close();
+  if (!save) return true;
   if (create) queueSave();
   else setActive(project.id).catch(() => {});
   return true;
 }
+
+// Closing or reloading the tab while the project is not stored (a failed autosave) asks first (F-45).
+// `dirty` is true only while a save is pending or after it failed, so normal work is not interrupted.
+addEventListener('beforeunload', event => {
+  if (!dirty || viewing) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
 
 async function renderProjectList() {
   const list = $('#projectList');

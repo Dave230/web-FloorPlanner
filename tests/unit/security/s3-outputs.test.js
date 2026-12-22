@@ -38,9 +38,10 @@ describe('S3 SVG export (buildSvg)', () => {
     const names = ['Salon\u0001Kuchnia', 'Salon\u000bKuchnia', 'Salon\u000cKuchnia', 'Salon\u001fKuchnia', 'Salon\uffffKuchnia'];
     const broken = [];
     for (const name of names) {
-      const project = validateProject({ ...newProject(), name });
-      // Precondition: the project is valid and keeps the character (validateProject only trims the ends).
-      expect(project.name).toBe(name);
+      // validateProject now turns such characters into spaces (cleanName); the SVG writer must still cope with a raw
+      // name, so the name is put on the validated project afterwards.
+      expect(validateProject({ ...newProject(), name }).name).toBe('Salon Kuchnia');
+      const project = { ...validateProject(newProject()), name };
       const file = asSavedFile(buildSvg(project, piecesOf(project), new Set()));
       expect(file.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
       const bad = file.match(notXmlChar);
@@ -54,12 +55,12 @@ describe('S3 SVG export (buildSvg)', () => {
     expect(asSavedFile(buildSvg(project, piecesOf(project), new Set()))).not.toMatch(notXmlChar);
   });
 
-  test('a lone surrogate in the name is stored as U+FFFD in the SVG file, which XML allows', () => {
+  // escapeXml drops a lone surrogate (before F-31 the Blob turned it into U+FFFD); either way the file is valid XML.
+  test('a lone surrogate in the name gives an SVG file of XML characters only', () => {
     const project = validateProject({ ...newProject(), name: 'Salon \ud83d' });
-    expect(project.name).toBe('Salon \ud83d');
     const file = asSavedFile(buildSvg(project, [], new Set()));
     expect(file).not.toMatch(notXmlChar);
-    expect(file).toContain('<title>Salon \ufffd – rzut');
+    expect(file).toContain('<title>Salon ');
   });
 });
 

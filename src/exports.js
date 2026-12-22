@@ -29,7 +29,10 @@ export function buildCsv(items, done) {
   return '\ufeff' + rows.map(row => row.join(';')).join('\r\n') + '\r\n';
 }
 
-const escapeXml = text => String(text).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
+// Characters XML 1.0 cannot hold (control characters, U+FFFE/U+FFFF, lone surrogates) are dropped first, so any
+// text gives a file that opens (F-31).
+const xmlInvalid = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+const escapeXml = text => String(text).replace(xmlInvalid, '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
 const round = number => Math.round(number * 100) / 100;
 const pathFor = rings => rings.map(ring => 'M' + ring.map(point => point.map(round).join(',')).join('L') + 'Z').join('');
 
