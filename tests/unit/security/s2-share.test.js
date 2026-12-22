@@ -23,18 +23,18 @@ function ring(cx, cy, radius, n, random) {
   });
 }
 
-// A project at the limits validateProject allows: 150-point room, 50 obstacles and 50 slopes of 150 points, 100 marks
+// A project at the limits validateProject allows: 150-point room within 20 × 20 m, 15 obstacles and 50 slopes of 150 points, 100 marks
 // (zones of 150 points), 12 variants, 80-character labels. Coordinates stay within 40 m, far inside the 100 m limit.
 function largestProject() {
   let seed = 1;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const at = k => [2 * (3000 + (k % 10) * 1500), 2 * (3000 + Math.floor(k / 10) * 1500)];
+  const at = k => [3000 + (k % 5) * 3500, 3000 + (Math.floor(k / 5) % 5) * 3500];
   const project = newProject();
   project.id = '00000000-0000-4000-8000-000000000023'; // a fixed id keeps the link length the same on every run
   project.name = 'Duży rzut '.padEnd(80, 'x');
   project.template = 'custom';
-  project.room = ring(20000, 20000, 20000, 150, random);
-  project.obstacles = Array.from({ length: 50 }, (_, k) => ring(...at(k), 1200, 150, random));
+  project.room = ring(10000, 10000, 9900, 150, random);
+  project.obstacles = Array.from({ length: 15 }, (_, k) => ring(...at(k), 1200, 150, random));
   project.slopes = Array.from({ length: 50 }, (_, k) => ring(...at(k), 1400, 150, random));
   project.planning.marks = Array.from({ length: 100 }, (_, k) => ({
     type: 'zone', label: ('Strefa ' + k).padEnd(80, 'ż'), points: ring(...at(k), 1000, 150, random), width: 10, height: 0
@@ -127,7 +127,7 @@ describe('S2 share links: size limits of the creator and the reader agree', () =
     // Precondition: the project is valid, every ring passes, and nothing is dropped by validation.
     const valid = validateProject(project);
     expect([valid.room, ...valid.obstacles, ...valid.slopes, ...valid.planning.marks.map(mark => mark.points)].every(validRing)).toBe(true);
-    expect([valid.obstacles.length, valid.slopes.length, valid.planning.marks.length, valid.planning.variants.length]).toEqual([50, 50, 100, 12]);
+    expect([valid.obstacles.length, valid.slopes.length, valid.planning.marks.length, valid.planning.variants.length]).toEqual([15, 50, 100, 12]);
     // Positive control: the same project with half the zones round-trips, so the encoder and the reader work.
     const smaller = { ...valid, planning: { ...valid.planning, marks: valid.planning.marks.slice(0, 50) } };
     expect((await share.readShareLink(hashOf(await share.createShareLink(smaller)))).planning.marks).toHaveLength(50);

@@ -66,7 +66,7 @@ Numeracja idzie rzędami od punktu startowego. Żeby zacząć montaż od konkret
 - Aplikacja liczy elementy w sztukach. Nie przelicza ich na paczki i nie liczy kosztu, a szacunek nie zawiera zapasu montażowego.
 - Optymalizacja porównuje próbki przesunięć układu. To nie jest gwarancja globalnego minimum ani pełna optymalizacja odpadu. Tryb ekonomiczny prostego układu używa prostokątnej resztki z końca poprzedniego rzędu.
 - Mijanka styków jest sprawdzana tylko w układzie prostym. Chevron i koszyk nie mają takiej kontroli.
-- Pomieszczenie może mieć najwyżej 20 × 20 m. Emoji i znaki spoza alfabetu łacińskiego i cyrylicy nie drukują się w PDF (czcionka Roboto ich nie ma).
+- Pomieszczenie może mieć najwyżej 20 × 20 m i 15 przeszkód. Emoji i znaki spoza alfabetu łacińskiego i cyrylicy nie drukują się w PDF (czcionka Roboto ich nie ma).
 - Projekt to jedno pomieszczenie. Dane są tylko w przeglądarce, na bieżącym adresie. Nie ma kont ani synchronizacji, więc do przeniesienia na inne urządzenie służy eksport JSON albo link.
 
 ## Uruchomienie lokalne

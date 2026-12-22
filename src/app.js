@@ -1,5 +1,5 @@
 import './style.css';
-import { bounds, containsObstacle, floorGeometry, planLayout, projectOntoEdge, rectangle, roomFits, validRing, wallClearances } from './geometry.js';
+import { bounds, containsObstacle, floorGeometry, planLayout, projectOntoEdge, maxObstacles, rectangle, roomFits, validRing, wallClearances } from './geometry.js';
 import { angles, cleanName, groutSizes, newProject, patternLabels, recommendedReserve, reserveAdvice, reserveRange, templateGeometry, validateProject } from './project.js';
 import { formatMoney, formatNumber, materialCost, rolls, normalizeCosts, shoppingList, shoppingTotal, skirtingBoards, underlayCost } from './costs.js';
 import { getProject, importLibrary, lastProject, listProjects, onLibraryChange, removeFromLibrary, saveToLibrary, setActive } from './library.js';
@@ -1379,7 +1379,7 @@ $('#zoomIn').addEventListener('click', () => { view.zoom(1.25); view.drawEditing
 $('#fit').addEventListener('click', () => { view.fit(project.room); view.drawEditing(mode, draft); });
 
 function startDrawing(kind) {
-  if (kind === 'obstacle' && project.obstacles.length >= 50) return toast('Projekt może mieć maksymalnie 50 przeszkód.');
+  if (kind === 'obstacle' && project.obstacles.length >= maxObstacles) return toast('Projekt może mieć maksymalnie ' + maxObstacles + ' przeszkód.');
   if (kind === 'slope' && project.slopes.length >= 50) return toast('Projekt może mieć maksymalnie 50 skosów.');
   draft = { kind, points: [] };
   $('#drawingText').textContent = kind === 'room' ? 'Klikaj narożniki nowego obrysu.'
@@ -1790,7 +1790,7 @@ $('#rectangleForm').addEventListener('submit', event => {
   }
   let index = Number(shapes.value);
   if (event.submitter?.value === 'add') {
-    if (geometryDraft.length >= 51) { error.textContent = 'Maksymalnie 50 przeszkód.'; return; }
+    if (geometryDraft.length > maxObstacles) { error.textContent = 'Maksymalnie ' + maxObstacles + ' przeszkód.'; return; }
     index = geometryDraft.length;
   }
   geometryDraft[index] = ring;

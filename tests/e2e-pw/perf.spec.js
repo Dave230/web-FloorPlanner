@@ -1,4 +1,4 @@
-﻿import { expect, test } from './fixtures.js';
+import { expect, test } from './fixtures.js';
 import { openApp } from './app.js';
 import { newProject, validateProject } from '../../src/project.js';
 import { containsObstacle, rectangle, validRing } from '../../src/geometry.js';
@@ -13,7 +13,7 @@ const loadedToast = 'Projekt wczytany do bieżącej biblioteki.';
 const budget = { median: 100, max: 500 };
 
 // L-shaped room whose lower wing ends in a rounded bay: 146 points on a half circle, 150 corners in total (the most
-// validRing accepts), 40 square pillars of 300 mm (the limit is 50), herringbone 630 x 126 mm (the defaults of newProject()).
+// validRing accepts), 15 square pillars of 300 mm (the limit), herringbone 630 x 126 mm (the defaults of newProject()).
 function heavyProject() {
   const bay = Array.from({ length: 146 }, (_, i) => {
     const angle = Math.PI * i / 145;
@@ -24,6 +24,7 @@ function heavyProject() {
   for (const y of [1000, 2400, 3800]) for (let x = 900; x <= 11000; x += 1250) obstacles.push(rectangle(x, y, 300, 300));
   for (const y of [5800, 7200]) for (let x = 900; x <= 6000; x += 1250) obstacles.push(rectangle(x, y, 300, 300));
   for (const x of [1800, 3300, 4800]) obstacles.push(rectangle(x, 9800, 300, 300));
+  obstacles.splice(15); // the import accepts at most 15 obstacles
   return JSON.parse(JSON.stringify({ ...newProject(), name: 'Duży plan', template: 'custom', room, obstacles, slopes: [] }));
 }
 
@@ -194,7 +195,7 @@ async function dragLayout(page, [x, y]) {
   await page.mouse.up();
 }
 
-test('Performance: the large test plan (150 corners, 40 pillars) is a valid project', () => {
+test('Performance: the large test plan (150 corners, 15 pillars) is a valid project', () => {
   const project = heavyProject();
   expect(project.room).toHaveLength(150);
   expect(validRing(project.room)).toBe(true);

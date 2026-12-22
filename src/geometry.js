@@ -81,6 +81,8 @@ export function containsObstacle(room, obstacle) {
 
 // A room fits in 20 × 20 m. Bigger plans take seconds to lay out in the browser (F-56) and are not one room.
 export const maxRoomSize = 20000;
+// At most 15 obstacles (pillars, chimneys, islands): each one adds clipping work to every plank (F-56).
+export const maxObstacles = 15;
 export function roomFits(ring) {
   const { left, top, right, bottom } = bounds(ring);
   return right - left <= maxRoomSize && bottom - top <= maxRoomSize;

@@ -286,8 +286,16 @@ describe('A9 time on a large plan', () => {
     return Array.from({ length: count }, (_, i) => rectangle(
       Math.round(width * ((i % 10) + 0.3) / 10), Math.round(height * (Math.floor(i / 10) + 0.5) / Math.ceil(count / 10)), 450, 450));
   }
-  test('[F-56] a plan at the import limits (149 corners, 50 obstacles, 50 m × 50 m) lays out within 3 s', { timeout: 180_000 }, () => {
-    const room = saw(50000, 50000, 73), obstacles = pillars(50000, 50000, 50);
+  test('a plan over 20 × 20 m or with more than 15 obstacles is not accepted (limit of F-56)', () => {
+    const file = room => ({ ...structuredClone(newProject()), template: 'custom', room, obstacles: [] });
+    expect(() => validateProject(file(rectangle(0, 0, 20000, 20000)))).not.toThrow();
+    expect(() => validateProject(file(rectangle(0, 0, 20001, 5000)))).toThrow();
+    const room = rectangle(0, 0, 20000, 20000);
+    expect(() => validateProject({ ...file(room), obstacles: pillars(20000, 20000, 15) })).not.toThrow();
+    expect(() => validateProject({ ...file(room), obstacles: pillars(20000, 20000, 16) })).toThrow();
+  });
+  test('[F-56] a plan at the import limits (149 corners, 15 obstacles, 20 m × 20 m) lays out within 3 s', { timeout: 180_000 }, () => {
+    const room = saw(20000, 20000, 73), obstacles = pillars(20000, 20000, 15);
     expect(room.length).toBe(149);
     expect(validRing(room)).toBe(true);
     expect(obstacles.every(obstacle => containsObstacle(room, obstacle))).toBe(true);
