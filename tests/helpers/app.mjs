@@ -5,6 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
+import { createProfile, removeProfile } from './profile.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist');
 const types = {
@@ -33,7 +34,9 @@ export async function startApp() {
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await puppeteer.launch({ executablePath: browserPath, headless: true, args: ['--no-sandbox'] });
+  // The helper owns the profile, so closing the browser does not hang on Windows (see profile.mjs).
+  const profile = createProfile();
+  const browser = await puppeteer.launch({ executablePath: browserPath, headless: true, args: ['--no-sandbox'], userDataDir: profile });
 
   // Opens the app in a fresh browser profile. By default the guide and the welcome hint are marked as seen.
   const contexts = [];
@@ -63,9 +66,15 @@ export async function startApp() {
     async close() {
       await Promise.race([Promise.allSettled(contexts.map(context => context.close())), wait(5000)]);
       await Promise.race([browser.close(), wait(5000)]);
-      browser.process()?.kill('SIGKILL');
+      const child = browser.process();
+      if (child && child.exitCode === null && child.signalCode === null) {
+        const exited = new Promise(resolve => child.once('exit', resolve));
+        child.kill('SIGKILL');
+        await Promise.race([exited, wait(5000)]);
+      }
       server.closeAllConnections();
       server.close();
+      removeProfile(profile);
     }
   };
 }
@@ -76,8 +85,11 @@ export const rect = (page, selector) => page.$eval(selector, element => {
   return { left, right, top, bottom, width, height };
 });
 export const text = (page, selector) => page.$eval(selector, element => element.textContent.trim());
+// Replaces the value of a field. Puppeteer 22+ treats `clickCount: 3` as one click, so a triple click no longer
+// selects the old value and the typed text was appended to it ("630" + "1800" = "6301800"); select() always works.
 export async function typeInto(page, selector, value) {
-  await page.click(selector, { clickCount: 3 });
+  await page.focus(selector);
+  await page.$eval(selector, input => input.select());
   await page.keyboard.type(String(value));
   await page.keyboard.press('Tab');
   await wait(200);

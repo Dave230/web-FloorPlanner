@@ -65,7 +65,8 @@ describe('plan tools', { skip: skipReason }, () => {
     await wait(200);
     const labels = await page.$$eval('#measureLayer text', nodes => nodes.map(node => node.textContent.replace(/\s/g, '')));
     assert.deepEqual(labels, ['6795,8mm', '5600mm', '3850mm']);
-    assert.match(await text(page, '#drawingText'), /^Odległość 6.795,8 mm \(poziomo 5.600, pionowo 3.850\)/);
+    // Polish number format groups thousands only from five digits up (CLDR), so 6795,8 has no separator; accept both.
+    assert.match(await text(page, '#drawingText'), /^Odległość 6[\s\u00a0\u202f]?795,8 mm \(poziomo 5[\s\u00a0\u202f]?600, pionowo 3[\s\u00a0\u202f]?850\)/);
     assert.equal(await page.$eval('#undo', button => button.disabled), undoBefore, 'no history entry');
     assert.equal(await text(page, '#saveState'), 'zapisano');
     await page.mouse.click(first.x, first.y);
