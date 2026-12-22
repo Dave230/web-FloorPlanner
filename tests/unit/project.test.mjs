@@ -59,3 +59,11 @@ test('recommended spare material: 7% for a plain straight layout, 12% otherwise'
   assert.equal(recommendedReserve({ pattern: 'herringbone', angle: 90 }, false), 12);
   assert.equal(reserveAdvice({ pattern: 'chevron', angle: 0 }, false), '10–15%');
 });
+
+test('the Poddasze template starts with its measurements hidden and its doors shown', () => {
+  const marks = templateGeometry('attic').marks;
+  const rulers = marks.filter(mark => mark.type === 'ruler');
+  assert.equal(rulers.length, 12);
+  assert.ok(rulers.every(mark => mark.hidden === true));
+  assert.ok(marks.filter(mark => mark.type === 'door').every(mark => !mark.hidden));
+});

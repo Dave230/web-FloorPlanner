@@ -487,7 +487,10 @@ function render() {
   updateSummary(message.hidden && area !== undefined ? layout : null, area);
   netArea = message.hidden ? area : undefined;
   renderCosts();
-  $('#rulersLabel').hidden = !project.planning.marks.some(mark => mark.type === 'ruler');
+  // The "Pomiary" tick shows or hides every measurement of the project and mirrors what the marks list says.
+  const rulers = project.planning.marks.filter(mark => mark.type === 'ruler');
+  $('#rulersLabel').hidden = !rulers.length;
+  $('#showRulers').checked = rulers.some(mark => !mark.hidden);
   const note = roomNote(project);
   $('#roomNote').textContent = note;
   $('#roomNote').hidden = !note;
@@ -790,7 +793,7 @@ function drawPlanning(cursor) {
     }
   }
   measurement.hidden = !guide;
-  const shown = project.planning.marks.filter(mark => !mark.hidden && ($('#showRulers').checked || mark.type !== 'ruler'));
+  const shown = project.planning.marks.filter(mark => !mark.hidden);
   view.drawPlanning(shown, project.planning.startHidden ? null : project.planning.start, pending, project.planning.symmetry, guide,
     project.planning.mountStartHidden ? null : project.planning.mountStart);
 }
@@ -1279,7 +1282,11 @@ nameInput.addEventListener('input', () => {
 });
 $('#snap').addEventListener('change', event => { project.snap = event.target.checked; recordEdit(); });
 // Shows or hides all "Pomiar" marks on the plan (only offered when the project has some).
-$('#showRulers').addEventListener('change', () => drawPlanning());
+$('#showRulers').addEventListener('change', event => {
+  project.planning.marks = project.planning.marks.map(mark => mark.type === 'ruler' ? { ...mark, hidden: !event.target.checked } : mark);
+  recordEdit();
+  drawPlanning();
+});
 $('#template').addEventListener('change', event => {
   if (event.target.value === 'custom') {
     project.template = 'custom';

@@ -22,7 +22,8 @@ const atticMarks = (() => {
   const A = [0, 0], B = [9034, 0], C = [8930, 6309];
   const E = [2110, 3975], F = [2110, 5135], G = [5189, 5135];
   const pillarTL = [5380, 2869], pillarTR = [6370, 2869], pillarBR = [6370, 3149];
-  const ruler = (label, a, b) => ({ type: 'ruler', label, points: [a, b], width: 10, height: 0 });
+  // The measurements start hidden so the plan stays readable; the "Pomiary" tick above the plan shows them.
+  const ruler = (label, a, b) => ({ type: 'ruler', label, points: [a, b], width: 10, height: 0, hidden: true });
   return [
     { type: 'door', label: 'Drzwi na strych', points: [E, F], width: 1160, height: 2050 },
     { type: 'door', label: 'Drzwi do łazienki', points: [[3990, 5135], [3100, 5135]], width: 890, height: 2050 },
