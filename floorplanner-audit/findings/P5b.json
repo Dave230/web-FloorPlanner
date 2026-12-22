@@ -1,0 +1,101 @@
+[
+  {
+    "id": "F-101",
+    "surface": "P5 wydajność i dostępność",
+    "severity": "ŚREDNIE",
+    "title": "Large plan (150 corners, 40 pillars): every offset change blocks the page for about 2 s",
+    "paths": ["src/geometry.js:381", "src/app.js:438", "src/app.js:457", "src/app.js:1159"],
+    "poc": "playwright::tests/e2e-pw/perf.spec.js > [F-101] large plan (150 corners, 40 pillars): 20 quick offset changes each reach a rendered frame within budget",
+    "claim": "Each input on a settings field calls scheduleRender, and render() runs the full planLayout synchronously on the main thread. On a valid large project (150-corner room, 40 pillars of 300 mm, herringbone 630 x 126 mm, about 1480 pieces), one planLayout call takes about 1.9 s, so 20 offset changes 33 ms apart freeze the page for about 43-47 s in total.",
+    "evidence": "desktop-1440x900, two runs. Event to the frame after the render: run 1 median 1869.8 ms, max 2746.1 ms; run 2 median 1782.9 ms, max 1997.1 ms (budget: median <= 100, max <= 500). Including style, layout and paint: median 2281.5 / 2144.1 ms. Long tasks in the burst: 22 tasks, 47307 ms total, longest 3284 ms (run 1); 23 tasks, 42761 ms, longest 2329 ms (run 2). Positive control: all 20 changes rendered, final offset 200, more than 1000 pieces. Control on the default project passes (median 25.4 / 23.9 ms, max 81.8 / 85.4 ms). Node timing of the same project, src/geometry.js only: floorGeometry 25 ms, planLayout 1973 ms (offsetX 10, 1482 pieces) and 1870 ms (offsetX 200, 1475 pieces), so the cost is in planLayout, not in the SVG.",
+    "fix": "Make planLayout cheaper and keep it off the input path: (1) in planLayout, test each candidate piece against the bounding boxes of the room and obstacles and skip polygon clipping for pieces that lie fully inside the room and outside every obstacle bbox (only boundary pieces need clipping); (2) run planLayout in a Web Worker and render only the newest result (drop stale requests by a revision counter), keeping the previous layout on screen while a new one is computed."
+  },
+  {
+    "id": "F-102",
+    "surface": "P5 wydajność i dostępność",
+    "severity": "SUGESTIE",
+    "title": "Autosave writes the whole project to IndexedDB on every input event, 20 writes for one settled offset",
+    "paths": ["src/app.js:72", "src/app.js:75", "src/app.js:1164"],
+    "poc": "playwright::tests/e2e-pw/perf.spec.js > [F-102] 20 quick offset changes write the project to IndexedDB once, with the settled value",
+    "claim": "The settings input handler calls recordEdit() without a group, and recordEdit calls queueSave() for every ungrouped edit, which runs structuredClone(project) and saveToLibrary. Holding an arrow key on a number field (one change about every 33 ms) writes every intermediate value to the library instead of the settled one.",
+    "evidence": "desktop-1440x900, default project, two runs: 20 puts into the 'projects' store (and 20 into 'settings'), offsets 10, 20, ..., 200; expected <= 1 put with the settled value 200. Positive control: the last put has offsetX 200. The same 20 puts occur on the large plan (F-101 run) and 4 puts while typing 1800 (F-104 run). Measured synchronous cost of the puts is small: 1.6-2.1 ms in total on the default project, 5.2 ms on the large plan; the asynchronous transaction cost was not measured, hence SUGESTIE.",
+    "fix": "Debounce queueSave: in recordEdit replace `if (!group) queueSave();` with a trailing timer (for example 400 ms, restarted on every edit) and flush it on 'pagehide'/'visibilitychange' (hidden) and before export, share and project switching, so a burst of edits ends in one saveToLibrary with the settled project."
+  },
+  {
+    "id": "F-103",
+    "surface": "P5 wydajność i dostępność",
+    "severity": "ŚREDNIE",
+    "title": "Large plan: dragging the layout with the move tool recomputes the whole layout on every pointer move, about 1.9 s per move",
+    "paths": ["src/app.js:1492", "src/app.js:1500", "src/app.js:759", "src/app.js:457", "src/view.js:289"],
+    "poc": "playwright::tests/e2e-pw/perf.spec.js > [F-103] large plan: dragging the layout with the move tool keeps every pointer move within budget",
+    "claim": "While dragging with 'Przesuń układ', each pointermove calls updateOffset, which schedules a full render with planLayout; only the drawing is simplified (drawPanels { flat: true }). On the large plan the layout follows the mouse with about 2 s per step, so a 20-move drag takes about 40 s.",
+    "evidence": "desktop-1440x900, two runs, 20 pointer moves of 8 x 4 px. Pointer move to the frame after the render: run 1 median 1959 ms, max 2381.9 ms; run 2 median 1815.5 ms, max 1892.3 ms (budget: median <= 100, max <= 500). Long tasks: 22 / 22, total 42791 / 38825 ms, longest 2392 / 2161 ms. Positive control: offsetX changed (to 5980), exactly 1 project put after mouse up. Control on the default project passes (median 27.8 / 18.9 ms, max 46.7 / 34.7 ms, 1 put).",
+    "fix": "During a layout drag do not call planLayout: translate the already drawn #panelLayer with a transform (offset delta) on pointermove and compute the real layout once on pointerup (or in a worker, newest result only, as in F-101)."
+  },
+  {
+    "id": "F-104",
+    "surface": "P5 wydajność i dostępność",
+    "severity": "ŚREDNIE",
+    "title": "Large plan: typing a board length renders every intermediate value; the 180 mm step freezes the page for about 6 s",
+    "paths": ["src/app.js:1159", "src/app.js:1165", "src/geometry.js:381"],
+    "poc": "playwright::tests/e2e-pw/perf.spec.js > [F-104] large plan: typing 1800 over the length 630 blocks no keystroke for more than 500 ms",
+    "claim": "The length field renders on every 'input' event. Typing 1800 passes through 1, 18 and 180; 180 mm is a valid board, so the app lays out 4817 herringbone pieces on the large plan before the user can type the last 0.",
+    "evidence": "desktop-1440x900, two runs, keystrokes 150 ms apart. Per keystroke to its frame: run 1 [100.1, 5.7, 6098, 1250.3] ms; run 2 max 5967 ms (budget: max <= 500). The 180 step painted after 9314.4 ms (run 1); longest long task 7608 / 7357 ms. Positive control: values 1, 18, 180, 1800; 1 and 18 show 'W jodełce długość musi być większa od szerokości.', 1800 is laid out (626 pieces). Node timing: planLayout with length 180 takes 8698 ms for 4817 pieces. The related width test (2 and 20 mm stop at the 'Zbyt dużo elementów' guard) passes.",
+    "fix": "For the size fields (length, width, gap) render on 'change' or after a short pause in typing (debounce about 300 ms) instead of on every 'input'; keep immediate rendering for the stepper/arrow keys only if the layout is cheap (see F-101)."
+  },
+  {
+    "id": "F-105",
+    "surface": "P5 wydajność i dostępność",
+    "severity": "ŚREDNIE",
+    "title": "Dark theme: white text on the primary buttons (#3b82f6) has a contrast of 3.67:1, below WCAG AA 4.5:1",
+    "paths": ["src/style.css:59", "src/style.css:115"],
+    "poc": "playwright::tests/e2e-pw/a11y.spec.js > [F-105][F-106] axe: main page in the dark theme has no serious or critical WCAG A/AA violations",
+    "claim": "In the dark theme --blue is #3b82f6 and button.primary uses it as the background with white 14 px normal text. axe rule color-contrast (serious, WCAG 1.4.3) fails for every primary button: main page and every dialog.",
+    "evidence": "axe-core 4.14.1, tags wcag2a/2aa/21a/21aa, desktop-1440x900 and tablet-768x1024: color-contrast serious, 3.67:1 (#ffffff on #3b82f6, 10.5pt), expected 4.5:1. Nodes: main page dark x4 (#save, #optimize, #openInstallation, #copyShopping); projects dialog x1 (#import); variants dialog x1 (#variantForm > .primary, desktop only); installation x1 (#downloadInstallation); planning x1 and furniture x1 (button[value=\"draw\"]); geometry x1 (#applyGeometry); guide x1 (#guideNext). Light theme: no color-contrast violation in any scan (positive control). Failing tests: [F-105] scans of the projects, variants, installation, planning, furniture and geometry dialogs in the dark theme, [F-105][F-106] main page dark, [F-105][F-107] guide dark.",
+    "fix": "In :root[data-theme=\"dark\"] give the primary buttons a darker fill: set --blue to #2563eb (white on #2563eb is 5.17:1) and --blue-hover to #1d4ed8, or add `:root[data-theme=\"dark\"] button.primary { background: #2563eb; border-color: #2563eb; }` if --blue must stay for lines and links."
+  },
+  {
+    "id": "F-106",
+    "surface": "P5 wydajność i dostępność",
+    "severity": "ŚREDNIE",
+    "title": "Plan tool buttons 'Wybierz' and 'Edytuj obrys' have an accessible name that does not contain their visible label",
+    "paths": ["index.html:56", "index.html:60"],
+    "poc": "playwright::tests/e2e-pw/a11y.spec.js > [F-106] axe: main page in the light theme has no serious or critical WCAG A/AA violations",
+    "claim": "The inspect tool shows 'Wybierz' but is named aria-label='Wskaż panel'; the edit tool shows 'Edytuj obrys' but is named 'Przesuń wierzchołek obrysu'. Speech-input users who say the visible word cannot activate the button (WCAG 2.5.3 Label in Name, level A).",
+    "evidence": "axe label-content-name-mismatch, serious, both themes. desktop-1440x900: x2 (.active = button[data-mode=inspect], button[data-mode=\"edit\"]); tablet-768x1024: x1 (.active). Positive control: the other tool buttons (Przesuń widok, Przesuń układ paneli, Miarka) contain their visible text and are not reported. Failing tests: [F-106] main page light, [F-105][F-106] main page dark, on both projects.",
+    "fix": "Make the aria-label start with the visible text, e.g. data-mode=inspect aria-label=\"Wybierz\" (the tooltip already describes it through aria-describedby) and data-mode=edit aria-label=\"Edytuj obrys\", or drop aria-label so the visible .tool-label is the name."
+  },
+  {
+    "id": "F-107",
+    "surface": "P5 wydajność i dostępność",
+    "severity": "SUGESTIE",
+    "title": "The scrolling guide text (#guideStage) is not focusable by markup; axe reports scrollable-region-focusable",
+    "paths": ["index.html:293"],
+    "poc": "playwright::tests/e2e-pw/a11y.spec.js > [F-107] axe: the guide dialog in the light theme has no serious or critical WCAG A/AA violations",
+    "claim": "#guideStage scrolls (scrollHeight 764 vs clientHeight 668 on desktop, 817 vs 792 on tablet) but has no tabindex and no focusable content. Edge/Chromium makes such scrollers a Tab stop on its own, so in the tested browser the keyboard can reach and scroll it; browsers without keyboard-focusable scrollers (e.g. Safari) leave the rest of the step unreachable by keyboard.",
+    "evidence": "axe scrollable-region-focusable, serious, x1 (#guideStage) in the guide dialog, light and dark, desktop-1440x900 and tablet-768x1024. Positive control 'the guide text that scrolls can be reached and scrolled with the keyboard' PASSES in Edge: Tab reaches guideStage after 5 buttons (tabIndex -1 reported by the DOM) and PageDown scrolls it. Graded SUGESTIE because the barrier is not demonstrated in the tested browser.",
+    "fix": "Add tabindex=\"0\" (and role=\"region\" with aria-label=\"Treść kroku\") to <div id=\"guideStage\">, with the existing :focus-visible ring."
+  },
+  {
+    "id": "F-108",
+    "surface": "P5 wydajność i dostępność",
+    "severity": "ŚREDNIE",
+    "title": "Escape on a share menu item hides the menu and drops keyboard focus to <body> instead of returning it to 'Udostępnij'",
+    "paths": ["src/app.js:1344", "src/app.js:1345", "src/app.js:1792"],
+    "poc": "playwright::tests/e2e-pw/a11y.spec.js > [F-108] Escape on a share menu item closes the menu and returns focus to \"Udostępnij\"",
+    "claim": "The document keydown handler calls closeShareMenu(), which only sets shareMenu.hidden and aria-expanded; when focus is on #shareView/#shareEdit the focused element disappears and focus falls to <body>, so a keyboard user must Tab from the top of the page again.",
+    "evidence": "desktop-1440x900 and tablet-768x1024, two runs each: after Enter on #share and Tab, #shareView is focused (precondition passes) and the menu hides on Escape, but document.activeElement is body; expected #share. Positive control: 'the share menu opens with Enter and closes with Escape' (focus on the button itself) passes and keeps focus on #share.",
+    "fix": "In the Escape branch: `const inside = shareMenu.contains(document.activeElement); closeShareMenu(); if (inside) $('#share').focus();` (same for planMenu), or let closeShareMenu({ restoreFocus: true }) move focus to #share when the active element is inside the menu."
+  },
+  {
+    "id": "F-109",
+    "surface": "P5 wydajność i dostępność",
+    "severity": "SUGESTIE",
+    "title": "The move tool can be chosen with the keyboard but then cannot be used: svg#plan is not a Tab stop and has no arrow-key handling",
+    "paths": ["index.html:85", "src/app.js:1492", "src/app.js:1342"],
+    "poc": "playwright::tests/e2e-pw/a11y.spec.js > [F-109] with the move tool active, the plan is a Tab stop and arrow keys move the layout",
+    "claim": "Enter on 'Przesuń układ' activates the tool (aria-pressed true, label 'Przesuń układ'), but the plan only reacts to pointer events, so the keyboard user gets a mode they cannot operate. The offset fields ('Docinki i przesunięcie układu' > 'Przesunięcie X/Y') are a working keyboard alternative for moving the layout, and the 'Współrzędne' dialog for the outline; the ruler ('Miarka') has no keyboard path (not tested here).",
+    "evidence": "desktop-1440x900 and tablet-768x1024, two runs each: 15 Tab stops after the move tool are [data-mode=measure], [data-mode=edit], #cancelShape, #zoomOut, #fit, #zoomIn, #toggleWorkspace, #showWarnings, card:Pomieszczenie, #template, ...; #plan is never reached. Positive control 'the plan tools can be chosen with the keyboard, and the offset fields move the layout without a mouse' passes (ArrowUp on offsetX gives 1 and the layout redraws).",
+    "fix": "Give svg#plan tabindex=\"0\" while a move/measure/edit tool is active and handle ArrowLeft/Right/Up/Down (Shift for 100 mm) by calling updateOffset(settings.offsetX ± step, ...) with one recordEdit group per key sequence; or, at minimum, have the mode hint for keyboard users point to the offset fields."
+  }
+]

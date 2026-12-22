@@ -1,0 +1,64 @@
+[
+  {
+    "id": "F-41",
+    "surface": "S4 browser storage",
+    "severity": "WYSOKIE",
+    "title": "With the same project open in two tabs, one edit in the second tab silently replaces the work the first tab saved, and the first tab still says \"zapisano\"",
+    "paths": ["src/app.js:75", "src/app.js:78", "src/app.js:80", "src/library.js:82", "src/library.js:87", "src/app.js:2001"],
+    "poc": "playwright::tests/e2e-pw/security-s4.spec.js > [F-41] an edit in a second tab does not silently discard work saved in the first tab",
+    "claim": "Same root cause as F-75. Each tab loads the project once at start (app.js:2001) and autosave writes the tab's whole in-memory copy with put() and no check of the stored record (app.js:75-78, library.js:82-89). Nothing tells a tab that another tab wrote. Additional evidence beyond F-75: the overwritten tab keeps showing \"zapisano\" for work that is no longer in the library, and neither tab shows a toast or dialog.",
+    "evidence": "Desktop 1440x900, one browser profile, two tabs, 2 runs with the same result. Tab A stored the name 'Wspólny projekt' (asserted in IndexedDB). Tab B opened and showed that name (precondition). Tab A renamed the project to 'Praca z karty A'; the library record had that name and tab A showed 'zapisano' (asserted). Tab B set 'Długość' to 1000; positive control: the record had settings.length 1000. Library afterwards: [{name: 'Wspólny projekt', length: 1000}], tab A still 'zapisano', dialogs in B: [], toasts in A: [], toasts in B: []. Expected: 'Praca z karty A' kept somewhere in the library. Fails at tests/e2e-pw/security-s4.spec.js:426. Graded like F-75 (data loss scaled down because it needs two tabs of the same project).",
+    "fix": "As in F-75: post a BroadcastChannel('floorplanner-library') message from saveToLibrary with the project id and saved stamp, and in app.js reload the record when the tab is not dirty or ask the user when it is. As a guard, keep the loaded record's `saved` stamp and reject the put inside the same readwrite transaction when the stored stamp is newer, so queueSave can ask instead of overwriting.",
+    "duplicate_of": "F-75",
+    "governance": "unavailable"
+  },
+  {
+    "id": "F-42",
+    "surface": "S4 browser storage",
+    "severity": "ŚREDNIE",
+    "title": "A valid backup that cannot be stored (quota full, or IndexedDB cannot be opened) is reported as a wrong file",
+    "paths": ["src/app.js:1943", "src/app.js:1951", "src/app.js:1959", "src/app.js:1961", "src/library.js:17", "src/library.js:100", "src/app.js:1912"],
+    "poc": "playwright::tests/e2e-pw/security-s4.spec.js > [F-42] a valid backup that cannot be stored (quota full or no IndexedDB) is not reported as a wrong file",
+    "claim": "Same root cause as F-15: the #importFile handler wraps parsing, validation and the IndexedDB write of importLibrary in one try/catch, and the catch always says 'Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.' (app.js:1943-1962). Additional evidence beyond F-15: (a) the quota case is simulated as Chromium reports it, put() accepted and the transaction aborted with QuotaExceededError at commit (library.js:17); (b) the no-IndexedDB case uses an open request that fails asynchronously through onerror, as Firefox private windows before 115 did, while F-15 used an open() that throws. Both give the same wrong-file message, and in case (b) the dialog has just said 'Nadal możesz importować pliki JSON.' (app.js:1912).",
+    "evidence": "Desktop 1440x900, 2 runs with the same result. The backup was the app's own '#exportLibrary' download (type 'floorplanner-backup', asserted). Positive control: the same file imported with working storage ('Dodano projekty z kopii: 1.', 2 records). With the commit-time quota abort: the injected put was hit, the library still had 2 records, and #projectError read 'Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.' In a second tab without IndexedDB, the dialog first read 'Nie można odczytać zapisu lokalnego. Nadal możesz importować pliki JSON.' (precondition), then the import gave the same wrong-file text. Expected in both cases: a message that does not blame the file. Fails at tests/e2e-pw/security-s4.spec.js:217 (quota full) and :218 (IndexedDB unavailable), soft assertions.",
+    "fix": "As in F-15: in library.js importLibrary keep the validation as is and wrap the storage part, `try { const db = await open(); ...; await finished; } catch (cause) { throw Object.assign(new Error('Nie udało się zapisać projektów w tej przeglądarce.'), { storage: true, cause }); }`. In the app.js catch show 'Nie udało się zapisać kopii w tej przeglądarce. Sprawdź wolne miejsce i ustawienia prywatności; plik jest w porządku.' when `error?.storage`, otherwise the current text.",
+    "duplicate_of": "F-15",
+    "governance": "unavailable"
+  },
+  {
+    "id": "F-43",
+    "surface": "S4 browser storage",
+    "severity": "ŚREDNIE",
+    "title": "When localStorage is readable but full, the closed guide opens again on every start",
+    "paths": ["src/app.js:1992", "src/app.js:1993", "src/app.js:1996", "src/app.js:2006"],
+    "poc": "playwright::tests/e2e-pw/security-s4.spec.js > [F-43] when the guide-seen flag cannot be stored, the closed guide does not reopen on every reload",
+    "claim": "guideSeen() treats an unreadable localStorage as 'seen' (app.js:1993), so a blocked storage does not nag. When storage is readable but setItem throws (quota full), the close handler swallows the error (app.js:1996) and the next start finds no flag and opens the modal guide again (app.js:2006), on every start. The older 'Planer paneli' kept all projects in localStorage under 'planer-paneli:projects:v1', and library.js never removes that key after migration, so a full localStorage on this origin is a plausible state for long-time users. The IndexedDB 'settings' store is available as a fallback for the flag.",
+    "evidence": "Desktop 1440x900, 2 runs with the same result. localStorage.setItem was made to throw QuotaExceededError once the document finished loading (reads still work). Positive control: 'a closed guide stays closed after a reload (control with working storage)' passes. Proof: on the first start the guide opened (precondition), #guideSkip closed it, and the failed write of 'planer-podlogi:guide-seen' was recorded. After reload, #guideDialog.open was true. Expected: false. Fails at tests/e2e-pw/security-s4.spec.js:354.",
+    "fix": "Keep a second copy of the flag in IndexedDB. Export `setSetting(key, value)` / `getSetting(key)` from library.js (a readwrite put into the existing 'settings' store), call `setSetting('guide-seen', true).catch(() => {})` on close, and at startup open the guide only when `!guideSeen() && !(await getSetting('guide-seen').catch(() => false))`.",
+    "governance": "unavailable"
+  },
+  {
+    "id": "F-44",
+    "surface": "S4 browser storage",
+    "severity": "WYSOKIE",
+    "title": "One start with localStorage blocked marks the legacy projects as migrated without reading them, so they never reach the library",
+    "paths": ["src/library.js:34", "src/library.js:35", "src/library.js:37", "src/library.js:48", "src/library.js:49"],
+    "poc": "playwright::tests/e2e-pw/security-s4.spec.js > [F-44] a legacy project is still migrated after one start with localStorage blocked",
+    "claim": "open() migrates the projects of the older 'Planer paneli' from localStorage once. When localStorage.getItem throws (site data blocked for localStorage, or localStorage null as with Firefox dom.storage.enabled=false), the outer catch swallows the error (library.js:48) and the next line still stores migrated=true (library.js:49). Every later start skips the migration (library.js:35), so the old projects stay in localStorage with no way to open them in the app. The data is not deleted, which keeps a later fix able to recover it.",
+    "evidence": "Desktop 1440x900, 2 runs with the same result. Positive control: 'a legacy localStorage project is migrated into the library (control)' passes with the same prepared data (one project under 'planer-paneli:projects:v1', empty IndexedDB). Proof: one start with window.localStorage throwing SecurityError and IndexedDB working; settings 'migrated' became true. Next start with localStorage readable: the legacy key still held 1 project (precondition). Library records: []. Expected: ['Projekt z dawnej wersji']. Fails at tests/e2e-pw/security-s4.spec.js:400. Graded WYSOKIE rather than KRYTYCZNE (loss of user data) because it needs a legacy user plus a start with only localStorage blocked (needs-human).",
+    "fix": "Store the flag only after the legacy data was actually read. In library.js: `let legacy; try { legacy = JSON.parse(localStorage.getItem(legacyKey) ?? '[]'); } catch { return; /* try again on the next start */ }` then migrate and `settings.put(true, 'migrated')`. For users already affected, also run the migration when the flag is set but the legacy key holds projects whose ids are not in the 'projects' store (put only the missing ones).",
+    "governance": "unavailable"
+  },
+  {
+    "id": "F-45",
+    "surface": "S4 browser storage",
+    "severity": "WYSOKIE",
+    "title": "After a failed autosave, closing or reloading the tab loses the unsaved project without asking",
+    "paths": ["src/app.js:75", "src/app.js:84", "src/app.js:85", "src/app.js:92"],
+    "poc": "playwright::tests/e2e-pw/security-s4.spec.js > [F-45] closing the tab after a failed autosave asks before the unsaved work is lost",
+    "claim": "When the IndexedDB write fails, queueSave shows a toast that disappears after a moment and leaves the state 'niezapisano' (app.js:84-85, 92-96). The app registers no beforeunload (or pagehide) handler anywhere in src/ or index.html, so the browser closes or reloads the tab without a prompt and the work that is in no storage is lost. A user expects the usual 'leave site?' prompt while the app itself says 'niezapisano'.",
+    "evidence": "Desktop 1440x900, 2 runs with the same result. Harness control: a blank page with a beforeunload handler, after a click, produced a 'beforeunload' dialog on page.close({ runBeforeUnload: true }). Proof: project writes were made to abort with QuotaExceededError; the field was clicked (user activation) and the name changed; the state read 'niezapisano' and the library still held only 'Bazowy' (preconditions). Closing the tab the same way produced no dialog (received undefined). Expected: 'beforeunload'. Fails at tests/e2e-pw/security-s4.spec.js:452. Graded WYSOKIE rather than KRYTYCZNE (loss of user data) because it needs a storage failure and the app shows a transient warning (needs-human).",
+    "fix": "In app.js add `addEventListener('beforeunload', event => { if (dirty && !viewing) { event.preventDefault(); event.returnValue = ''; } });`. dirty is true only while a write is pending or after it failed, so normal use with working storage is not prompted (a pending write takes milliseconds).",
+    "governance": "unavailable"
+  }
+]

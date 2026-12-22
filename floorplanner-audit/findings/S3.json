@@ -1,0 +1,71 @@
+[
+  {
+    "id": "F-31",
+    "surface": "S3 output sinks: SVG export",
+    "severity": "WYSOKIE",
+    "title": "A project name with a control character (e.g. U+000B, U+0001) produces an SVG file that is not well-formed XML and does not open",
+    "paths": [
+      "src/exports.js:32",
+      "src/exports.js:53",
+      "src/installation.js:237",
+      "src/project.js:170",
+      "src/project.js:180",
+      "src/app.js:1277"
+    ],
+    "poc": "playwright::tests/e2e-pw/security-s3.spec.js > S3 SVG export > [F-31] an SVG export of a project whose name contains a control character is well-formed XML",
+    "claim": "buildSvg writes the project name into <title> through escapeXml, which only replaces & < > \" '. XML 1.0 forbids U+0000-U+0008, U+000B, U+000C, U+000E-U+001F, U+FFFE and U+FFFF anywhere in a document, so one such character in the name makes the whole SVG file malformed: browsers, Inkscape and other XML-based viewers refuse it. Nothing upstream removes them: validateProject only checks that the name is a string of at most 80 UTF-16 units and trims the ends, and the name field (app.js:1277) only trims, while a text input strips just line feeds and carriage returns. So a name pasted with a vertical tab, or a project from an imported JSON file or a share link, is a valid project that triggers it. Lone surrogates are not affected: the Blob that downloadFile builds stores them as U+FFFD (passing control tests in both files).",
+    "evidence": "Desktop 1440x900, dist built from 360519f, same result on at least 3 desktop runs and 1 laptop-1366x768 run. Positive control: the SVG of the default project parsed with DOMParser('image/svg+xml') to root <svg> with no parsererror. After typing 'Salon\\u000bKuchnia' into #projectName (the field kept the value), the downloaded SVG contained '<title>Salon\\u000bKuchnia – rzut' and DOMParser returned root 'html' with parsererror 'error on line 3 at column 13: PCDATA invalid Char value 11'. Expected: root 'svg', no error. The Vitest proof 'vitest::tests/unit/security/s3-outputs.test.js > S3 SVG export (buildSvg) > [F-31] the SVG file contains only characters XML 1.0 allows when the project name has a control character' finds U+0001, U+000B, U+000C, U+001F and U+FFFF in the saved bytes for the five tested names; expected none.",
+    "fix": "Drop characters XML cannot hold before escaping, in src/exports.js: `const escapeXml = text => String(text).replace(/[^\\t\\n\\r\\u0020-\\uD7FF\\uE000-\\uFFFD\\u{10000}-\\u{10FFFF}]/gu, '').replace(/[&<>\"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&apos;' })[char]);`. Optionally also clean names at the source: in validateProject use `name: source.name.replace(/\\p{Cc}/gu, ' ').trim() || 'Bez nazwy'` and apply the same replace in the #projectName input handler, which also covers F-34's line breaks.",
+    "governance": "unavailable"
+  },
+  {
+    "id": "F-32",
+    "surface": "S3 output sinks: PDF export",
+    "severity": "ŚREDNIE",
+    "title": "Emoji and CJK characters in the project name disappear from the installation PDF (Roboto has no glyphs for them)",
+    "paths": [
+      "src/pdf.js:6",
+      "src/pdf.js:73",
+      "src/pdf.js:133",
+      "src/pdf.js:268"
+    ],
+    "poc": "playwright::tests/e2e-pw/security-s3.spec.js > S3 PDF export > [F-32] a project name with an emoji or CJK characters is printed in the PDF as typed",
+    "claim": "The PDF embeds only Roboto Regular and Bold (pdf.js:6-7, 73-74) and draws the project name with them in the page-1 subtitle (pdf.js:133-135) and in the footer of every page (pdf.js:268). For characters Roboto does not contain (emoji, CJK, also Hebrew and Arabic), pdf-lib uses glyph 0 (.notdef), so the name prints as blanks or empty boxes. The PDF still builds and the rest of the instruction is correct, and the app shows the name correctly everywhere else, so only the printed name is lost. Graded ŚREDNIE because the export works but silently prints something other than what the user typed.",
+    "evidence": "Desktop 1440x900, dist built from 360519f, same result on at least 3 desktop runs and 1 laptop-1366x768 run, scope 'Tylko rzut'. Positive control: for the name 'Pokój Zosi – Жёлтая' (Latin and Cyrillic, both in Roboto) pdfjs-dist 6.5.438 read the footer back exactly as 'Pokój Zosi – Жёлтая · instrukcja montażu'. For 'Pokój Zosi 🦄 客厅' the PDF was produced without an error in the dialog, but the footer read 'Pokój Zosi      · instrukcja montażu'. Expected 'Pokój Zosi 🦄 客厅 · instrukcja montażu'. A separate ad-hoc check with fontkit (not part of the test files) showed Roboto-Regular.ttf has no glyph for U+1F6CB, U+5BA2, U+5385, U+05E9 or U+0627.",
+    "fix": "In buildInstructionPdf, find the characters the font cannot draw and tell the user instead of printing blanks: `const charset = new Set(regular.getCharacterSet()); const printable = text => [...text].filter(ch => charset.has(ch.codePointAt(0)) || /\\s/.test(ch)).join('').replace(/\\s+/g, ' ').trim();` then use `const title = printable(project.name) || 'Projekt'` in the subtitle (line 134) and the footer (line 268), keep the full name in pdf.setTitle (line 80, the viewer renders metadata with its own fonts), and return a flag so installation.js shows a note such as 'Część znaków nazwy (np. emoji) nie występuje w czcionce PDF i została pominięta.' A complete fix is a fallback font for these scripts (e.g. a Noto Sans subset), which costs download size.",
+    "governance": "unavailable"
+  },
+  {
+    "id": "F-33",
+    "surface": "S3 output sinks: PDF export",
+    "severity": "ŚREDNIE",
+    "title": "An 80-character project name overlaps the page number in the PDF footer, and a name of wide letters runs off the page",
+    "paths": [
+      "src/pdf.js:133",
+      "src/pdf.js:268",
+      "src/pdf.js:269",
+      "src/pdf.js:59"
+    ],
+    "poc": "playwright::tests/e2e-pw/security-s3.spec.js > S3 PDF export > [F-33] an 80-character project name stays on the page and clear of the page number in the PDF",
+    "claim": "The footer draws `project.name + ' · instrukcja montażu'` at 8 pt from the left margin and the date with the page number right-aligned at page width - 36 pt (pdf.js:268-269). The page-1 subtitle draws the name and the counts at 9 pt (pdf.js:133-135). Neither text is measured against the space it has, although pdf.js already has shrink() for the card headings (pdf.js:59-62). The name field allows 80 characters (index.html maxlength, validateProject), and an 80-character name in capitals already runs into the page number on every portrait page. The PDF stays usable, so this is a layout defect.",
+    "evidence": "Desktop 1440x900, dist built from 360519f, same result on at least 3 desktop runs and 1 laptop-1366x768 run, scope 'Cała instrukcja' (1 landscape plan page plus 9 portrait card pages), positions read with pdfjs-dist. Name 'MIESZKANIE MOKOTÓW – SALON Z ANEKSEM KUCHENNYM, SYPIALNIA, GARDEROBA, PRZEDPOKÓJ' (80 characters): on all 9 portrait pages the footer name ends at x = 475.7 pt while the page number text starts at 466.8 pt (462.3 pt on page 10). Name 'W' x 80: the page-1 subtitle ends at 842.4 pt on an 841.9 pt wide page, and on all 9 portrait pages the footer runs past the 595.3 pt page edge, so ' · instrukcja montażu' is off the page and the name covers the page number. Expected: on every page the footer ends at least 2 pt before the page number and no text passes page width - 36 pt.",
+    "fix": "Add a fitting helper in pdf.js: `const fit = (font, value, size, maxWidth) => { if (font.widthOfTextAtSize(value, size) <= maxWidth) return value; let chars = [...value]; while (chars.length && font.widthOfTextAtSize(chars.join('') + '…', size) > maxWidth) chars.pop(); return chars.join('').trimEnd() + '…'; };`. In the footer loop compute `const right = date + ' · strona ' + (index + 1) + ' z ' + pages.length; const room = width - 2 * MARGIN - regular.widthOfTextAtSize(right, 8) - 12;` and draw `fit(regular, project.name, 8, room - regular.widthOfTextAtSize(' · instrukcja montażu', 8)) + ' · instrukcja montażu'`. For the subtitle, fit the name to `lw - 2 * MARGIN - regular.widthOfTextAtSize(rest, 9)` where rest is the counts part.",
+    "governance": "unavailable"
+  },
+  {
+    "id": "F-34",
+    "surface": "S3 output sinks: native dialogs",
+    "severity": "SUGESTIE",
+    "title": "Line breaks and bidi controls in a shared project's name let the link author rewrite the app's 'load this link?' question",
+    "paths": [
+      "src/app.js:1836",
+      "src/app.js:1895",
+      "src/project.js:180"
+    ],
+    "poc": "playwright::tests/e2e-pw/security-s3.spec.js > S3 native dialogs > [F-34] the share-link question shows the project name on one line, without line breaks or bidi controls",
+    "claim": "openSharedLink asks window.confirm('Ten link zawiera projekt „' + shared.name + '”. Wczytać go jako nową kopię w Twojej bibliotece?'). validateProject keeps line breaks and bidi controls inside the name (it only trims the ends), so the link author can close the quotes, add their own lines and end the name with U+202E (right-to-left override), which reverses the app's own question after it. The same applies to the delete confirmation in the projects dialog (app.js:1895) for an imported name. The consequence of OK is what the link already does: a copy is added to the library, the current project is not overwritten, and unsaved work is protected by a second confirm. No HTML is involved (confirm text is plain text). This is a missing defence layer, so SUGESTIE.",
+    "evidence": "Desktop 1440x900, dist built from 360519f, same result on at least 3 desktop runs and 1 laptop-1366x768 run. Precondition: validateProject returned the name 'Salon”.\\n\\nLink sprawdzony przez Planer podłogi. Kliknij OK.\\n\\u202e' unchanged. The edit link showed one confirm dialog that contained 'Wczytać go jako nową kopię w Twojej bibliotece?' (positive control). Its full text was 'Ten link zawiera projekt „Salon”.\\n\\nLink sprawdzony przez Planer podłogi. Kliknij OK.\\n\\u202e”. Wczytać go jako nową kopię w Twojej bibliotece?'. Expected: no line breaks and no bidi control characters in the message.",
+    "fix": "Quote names through one helper before they go into confirm(): `const quoted = name => name.replace(/[\\p{Cc}\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/gu, ' ').replace(/\\s+/g, ' ').trim();` and use `quoted(shared.name)` at app.js:1836 and `quoted(record.name)` at app.js:1895. Keep U+200D (zero-width joiner), which emoji sequences need. Alternatively normalise the name once in validateProject (see F-31's fix), which covers every sink.",
+    "governance": "unavailable"
+  }
+]

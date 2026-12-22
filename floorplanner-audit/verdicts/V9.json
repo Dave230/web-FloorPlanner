@@ -1,0 +1,29 @@
+[
+  {
+    "id": "F-15",
+    "verdict": "confirmed",
+    "reason": "The #importFile change handler (HEAD src/app.js:1947-1962) puts the size check, JSON.parse, validation and importLibrary's IndexedDB write in one try. Its parameterless `catch {}` always writes the fixed text 'Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.' When IndexedDB cannot be opened, importLibrary rejects at `await open()` (library.js:104, the throw comes from indexedDB.open at library.js:23). When the transaction aborts, `complete()` rejects (library.js:17). Both rejections end in that catch. Both proofs feed backups built from the product's newProject(). Positive controls pass: a single project loads with storage blocked, and the 'a valid backup adds every project' test imports the same kind of backup ('Dodano projekty z kopii: 2.'). So the file is valid and only the storage failed.",
+    "reproduced": "desktop-1440x900 run twice, laptop-1366x768 once, same result every time. (a) security-s1.spec.js:64, open() throws SecurityError: the precondition '#projectError' = 'Nie można odczytać zapisu lokalnego. Nadal możesz importować pliki JSON.' passed and the single-project control passed. Then expect(...).not.toBe(wrongFile) failed: actual 'Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.', expected any other text. (b) security-s1.spec.js:84, put() followed by transaction.abort(): the record count was unchanged (the precondition passed), and the same assertion failed with the same actual text.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "This is a misleading message. Nothing is written partly or lost: validation runs before the write, the transaction is atomic, and the backup file stays untouched. But the user is told a good backup is the wrong file, and the same dialog had just said 'Nadal możesz importować pliki JSON'. The README (Ograniczenia, lines 64-69) does not document storage failures, so the defect is not covered by a documented limit.",
+    "root_cause_group": "import-handler-catch-discards-error (app.js:1959-1962)"
+  },
+  {
+    "id": "F-16",
+    "verdict": "confirmed",
+    "reason": "HEAD src/app.js:1948 throws `new Error('Plik projektu jest za duży.')` when file.size > 20*1024*1024. The parameterless catch at app.js:1959-1961 throws that error away and shows the generic wrong-file text. The proof's control isolates the size branch: the same product JSON padded with spaces (still valid JSON) to exactly 20,971,520 bytes loads, and at 20,971,521 bytes it fails. The only difference is the `>` check, so the expected 'za duży' (the handler's own message) is the right expectation. The same code is in the built dist bundle.",
+    "reproduced": "desktop-1440x900 run twice, laptop-1366x768 once, same result every time. The control at 20,971,520 bytes passed: toast 'Projekt wczytany do bieżącej biblioteki.' and name 'Duży'. Then security-s1.spec.js:117 expect(...).toContain('za duży') failed: received 'Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.', expected a substring 'za duży'.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "This is a misleading message: the user is told the file is not a Floor Planner export, and nothing says it is too big. Neither README nor index.html documents the 20 MB limit. Few users will reach it, because a project or backup over 20 MiB needs a large library. No data is lost, so ŚREDNIE is the top of what this can be. It stays ŚREDNIE and is not SUGESTIE, because the message points the user at the wrong cause.",
+    "root_cause_group": "import-handler-catch-discards-error (app.js:1959-1962)"
+  },
+  {
+    "id": "F-42",
+    "verdict": "confirmed",
+    "reason": "The proof reproduces, through the same catch in app.js:1959-1962 as F-15, so F-42 is a duplicate of F-15. It adds two storage failure modes: a commit-time QuotaExceededError abort (library.js:17) and an open request that fails asynchronously through onerror (library.js:10 via open() at library.js:23/104). The backup is the app's own #exportLibrary download. Its positive control imports the same file with working storage ('Dodano projekty z kopii: 1.', 2 records). The injected put was hit and the record count stayed at 2.",
+    "reproduced": "desktop-1440x900 run twice, laptop-1366x768 once, same result every time. Both soft assertions failed. At security-s4.spec.js:217 ('quota full') and at :218 ('IndexedDB unavailable'), expect(...).not.toBe(wrongFile) received 'Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.' All preconditions passed: the backup type, the control import, hits > 0, and the 'Nie można odczytać zapisu lokalnego...' text in the tab without IndexedDB.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "The impact is the same as F-15, a misleading message with no data loss. Merge it into F-15 and do not count it separately.",
+    "root_cause_group": "import-handler-catch-discards-error (app.js:1959-1962)"
+  }
+]

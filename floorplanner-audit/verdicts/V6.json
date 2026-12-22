@@ -1,0 +1,20 @@
+[
+  {
+    "id": "F-91",
+    "verdict": "confirmed",
+    "reason": "drawNumber (src/pdf.js:103-106) clips the piece box to the fragment window before it sizes the label (line 109) and drops labels under 3.2 pt (line 110). With the 3 x 5 grid the detail scale is 769.89/4000 = 0.19247 pt/mm, so a vertical 60 mm plank centred at x = 3990 or 8010 is split 40/20 mm. The 40 mm side gives 7.70 pt x 0.92 / (4 x 0.58) = 3.05 pt and the 20 mm side gives 1.53 pt, so a 4-digit label is drawn on neither page. The whole plank would get 4.58 pt. An independent read of the pdf.js operator list (every showText operation, glyph by glyph) finds exactly the same 8122 numbers as the test's getTextContent read. It finds no rotated, merged or split number items, and no missing number appears inside any other string.",
+    "reproduced": "Two runs (PW_PORT=4206, PW_TAG=V6), both failing at exports.spec.js:320 `expect(uncut).toEqual([])`: expected [], received 36 uncut planks [1080, 1285, 1510, 1756, 2041, 2272, ...]. Preconditions passed: 16 pages, 8160 CSV rows, 8122 of 8160 numbers found. The 38 missing numbers (36 uncut plus 2 cuts) all have CSV centre X 3990 or 8010 and a short side of 60 mm. My own PDF and CSV in artifacts/verify-V6/ (h300.*, analyse.mjs) give the same 38.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "The PDF stays usable: 99.5% of numbers are present, and the 36 unnumbered pieces are uncut, interchangeable 300 x 60 planks whose slivers are drawn between numbered neighbours. The user loses the number (laying order) of those planks only on paper. Nothing is miscalculated and the export is not broken, so this is incomplete, misleading output rather than WYSOKIE.",
+    "root_cause_group": "drawNumber drops labels under 3.2 pt with no fallback (pdf.js:109-110); here triggered by clipping to the fragment window first (pdf.js:103-106)"
+  },
+  {
+    "id": "F-92",
+    "verdict": "confirmed",
+    "reason": "The detail zoom comes from the median short side (pdf.js:156-161). For 630 x 126 the grid is 3 x 4 at 465.28/3000 = 0.1551 pt/mm, so an 18 mm strip is 2.79 pt wide. That gives a label of at most 2.79 x 0.62 = 1.73 pt (horizontal strip) or 1.11 pt (vertical strip), and line 110 drops both on the overview and on every fragment. Every cut still gets a card (lines 200-260). The operator-list read finds the same 1881 numbers as getTextContent. All 39 pieces with an 18 mm side are unnumbered, and every unnumbered card is such a strip. The only string on a plan page that contains '1920' is the overview header '1920 elementów'.",
+    "reproduced": "Two runs, both failing at exports.spec.js:347 `expect(unlabelled).toEqual([])`: expected [], received 39 cards [1045, 1046, 1218, 1220, 1222, 1223, ..., 1920]. Preconditions passed: 13 plan pages, 228 cards = 228 cuts, 1881 of 1920 numbers found. narrowest = widest = 18 mm. My own export (artifacts/verify-V6/h630.*) gives strips18 = 39 with 0 numbered and cardsWithoutNumber = 39.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "A user holding cut card #1045 cannot find 1045 on any plan page. The only way to place the strip is the 64 x 36 pt card locator plus the row number on the card. The material and cut sizes are correct, so this is a misleading or incomplete instruction, not a broken export. README 'Ograniczenia' does not document it.",
+    "root_cause_group": "drawNumber drops labels under 3.2 pt with no fallback (pdf.js:109-110); here triggered by the median-based zoom (pdf.js:156-161)"
+  }
+]

@@ -1,0 +1,29 @@
+[
+  {
+    "id": "F-71",
+    "verdict": "confirmed",
+    "reason": "Every [data-key] 'input' event calls recordEdit() without a group (HEAD src/app.js:1158-1166), and recordEdit pushes a new history entry whenever the JSON changed and no group is open (src/app.js:58-65). The length field has min=1 (index.html), so the partial values 1 and 18 pass the validity check at app.js:1160, are written into the project and are autosaved (app.js:72). The proof drives the real built UI with keyboard.type, so the inputs come from product code.",
+    "reproduced": "2 runs, desktop-1440x900, PW_PORT=4204, PW_TAG=V4. Fails at tests/e2e-pw/flows.spec.js:260 'one Ctrl+Z restores 630, and it is the only step': actual ['180','18','1','630'], expected ['630']. The precondition assertions (value 1800, summary changed, focus on body) and the control 'the history does reach the old value' (last value 630) passed both times.",
+    "severity": "WYSOKIE",
+    "severity_reason": "The scale lists an Undo/Redo problem as WYSOKIE. README advertises Ctrl+Z/Ctrl+Y as the undo shortcut and does not say that undo works per keystroke. Each typed value costs one Ctrl+Z per digit, and on the way back the project is set to (and autosaved with) meaningless sizes such as 1 mm and 18 mm.",
+    "root_cause_group": "per-keystroke recordEdit without group"
+  },
+  {
+    "id": "F-72",
+    "verdict": "confirmed",
+    "reason": "#projectName 'input' calls recordEdit() without a group on every keystroke (HEAD src/app.js:1275-1279), and history.previous is capped at 60 (app.js:64). I recomputed the expected value by hand. The name has 64 non-space characters, and spaces add no entry because trim() leaves the JSON unchanged, so the history holds the original state, the obstacle state and 64 name states (66 states, 65 of them in previous). The 5 oldest are shifted out (original, obstacle/'Pokój', 'M', 'Mi', 'Mie'), so the oldest reachable state is 'Mies' with 2 obstacles after 60 undos. That is exactly what the run shows. The expected {undos: 2, name: 'Pokój'} is right: the default name is 'Pokój' (src/project.js:75), and correct grouping gives one step for the name and one for the obstacle.",
+    "reproduced": "2 runs. Fails at tests/e2e-pw/flows.spec.js:291 'the obstacle and the old name can still be undone': actual {undos: 60, name: 'Mies', roomInfo: '6 narożników · przeszkody: 2'}, expected {undos: 2, name: 'Pokój', roomInfo: '6 narożników · przeszkody: 1'}. The preconditions (obstacle added, roomInfo 'przeszkody: 2', name of 74 characters within maxlength 80, more than 60 non-space characters) and the controls (undos > 0, typed name gone) passed.",
+    "severity": "WYSOKIE",
+    "severity_reason": "This is an Undo/Redo problem on the scale. A plan change (the obstacle) silently becomes impossible to undo after the user types an ordinary project name, and neither the 60-entry limit nor its interaction with typing is documented. No project data is lost, because the current plan stays intact, so it is not KRYTYCZNE. It is a consequence of F-71 and is removed by the same fix.",
+    "root_cause_group": "per-keystroke recordEdit without group"
+  },
+  {
+    "id": "F-73",
+    "verdict": "confirmed",
+    "reason": "The document keydown handler (HEAD src/app.js:147-153) only skips modifier mismatches and open dialogs. It never inspects event.target, calls preventDefault() and runs moveHistory, so with the caret in [data-key=length] Ctrl+Z undoes the last project change (the obstacle) and the field's native undo never runs. The expectation that Ctrl+Z inside a text or number field belongs to that field is the platform convention and a reasonable user expectation.",
+    "reproduced": "2 runs. Fails at tests/e2e-pw/flows.spec.js:315 'the obstacle outside the field stays': roomInfo actual '6 narożników · przeszkody: 1', expected '6 narożników · przeszkody: 2'. The positive control passed: on the page, Ctrl+Z gave 'przeszkody: 1' and Ctrl+Y gave 'przeszkody: 2' again. activeElement.dataset.key was 'length', and the field still showed 630.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "README documents Ctrl+Z/Ctrl+Y as the app's undo without limiting it to the plan, so app-wide Ctrl+Z is partly documented behaviour. The defect adds a surprising, silent undo of an off-field change while the user is in a field. It is fully reversible with Ctrl+Y or #redo, and no data is lost, so I grade it as misleading behaviour. A strict reading of the scale's 'Undo/Redo problem' would put it at WYSOKIE.",
+    "root_cause_group": "global Ctrl+Z handler ignores focused editable field"
+  }
+]

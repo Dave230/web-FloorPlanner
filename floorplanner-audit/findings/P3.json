@@ -1,0 +1,79 @@
+[
+  {
+    "id": "F-51",
+    "surface": "P3 silnik",
+    "severity": "SUGESTIE",
+    "title": "planLayout zwraca needed 0 bez komunikatu dla zerowego lub ujemnego rozmiaru elementu",
+    "paths": ["src/geometry.js:381", "src/geometry.js:384", "src/project.js:13"],
+    "poc": "vitest::tests/unit/geometry.edge.test.js > A1 impossible and fractional plank sizes > [F-51] planLayout answers a zero or negative plank size with a message, not a silent needed 0",
+    "claim": "planLayout has no guard for length/width <= 0. For 7 of 16 tested combinations it returns needed 0, waste 0 and no message, which reads as 'nothing to buy'. Neither the UI (inputs min=1 step=1, index.html:165-166 at HEAD) nor the import (validateProject checks limits with Number.isInteger, project.js:13, :168) can deliver such sizes, so this is a missing defence layer only.",
+    "evidence": "Silent cases (needed 0, message undefined): straight 630×0, straight -630×126, straight 630×-126, straight 0×0, herringbone 630×-126, chevron 630×-126, basket 0×0. Expected: a message. Positive control: 1285×192 / 630×126 / 378×126 give a layout in all 4 patterns. Also straight 0×126 answers 'Zbyt dużo elementów', which is misleading. Reachability check (passes): validateProject rejects width 0, length -630, 630.5 and 126.25.",
+    "fix": "In planLayout, right after `const empty = …` (geometry.js:384): `if (!(length > 0 && width > 0)) return { ...empty, message: 'Długość i szerokość muszą być większe od zera.' };` (this also catches NaN)."
+  },
+  {
+    "id": "F-52",
+    "surface": "P3 silnik",
+    "severity": "KRYTYCZNE",
+    "title": "Listwy przypodłogowe: każda przeszkoda dolicza cały obwód i narożniki, także przy ścianie, w części wspólnej z inną przeszkodą i poza pokojem",
+    "paths": ["src/costs.js:80", "src/costs.js:83", "src/costs.js:89", "src/costs.js:90"],
+    "poc": "vitest::tests/unit/geometry.edge.test.js > A7 skirting boards around obstacles > [F-52] an obstacle flush against a wall gets no skirting on the side that touches the wall",
+    "claim": "skirtingBoards adds the room perimeter to the full perimeter of every obstacle ring and counts corners per ring. It ignores edges that lie on a wall, edges inside another obstacle and edges outside the room. A pillar or chimney flush against a wall is the normal case, and containsObstacle accepts it. In that case the shopping list gets extra boards and too few inner corners. The other two proofs carry the same id: two overlapping obstacles and an obstacle outside the room (the latter is accepted by validateProject and by mouse drawing).",
+    "evidence": "Room 4000×3000, 2400 mm boards, 10% reserve. Pillar 600×400 against the top wall: actual total 16000 mm, 8 boards, inner corners 4, outer 4; expected 14800 mm, 7 boards, inner 6, outer 2. Two overlapping 1000×1000 obstacles (union 1500×1000): actual 22000 mm, 11 boards, outer 8; expected 19000 mm, 9 boards, outer 4. Obstacle 600×600 outside the room: actual 16400 mm, 8 boards, outer 4; expected 14000 mm, 7 boards, outer 0. Positive control passes: a free-standing 600×600 pillar gives 16400 mm, 8 boards, inner 4, outer 4.",
+    "fix": "Compute the skirting from the outline of the floor, not from the input rings: `const floor = floorGeometry(project.room, project.obstacles, 0).surface` (or `clipping.difference([room], ...obstacles.map(o => [o]))`). Drop the repeated closing point of each ring. Then total = sum of ringLength over all rings minus the door widths. For the first ring of each polygon add convex corners to `inner` and reflex corners to `outer`; for the hole rings do the opposite (as the code does now for obstacles). If `walls` and `around` are shown separately, take `walls` from the outer rings and `around` from the holes."
+  },
+  {
+    "id": "F-53",
+    "surface": "P3 silnik",
+    "severity": "KRYTYCZNE",
+    "title": "Panel przecięty przeszkodą na dwa kawałki liczy się jako dwa panele do kupienia",
+    "paths": ["src/geometry.js:130", "src/geometry.js:418", "src/geometry.js:419"],
+    "poc": "vitest::tests/unit/patterns.test.js > B5 one plank, two pieces > [F-53] a plank split in two by a narrow obstacle counts as one plank",
+    "claim": "piecesInTile returns one piece per polygon of the intersection, and planLayout counts `needed = pieces.length - reused` ('Panele do kupienia'). When an obstacle crosses a plank, the plank becomes two pieces that both come from one plank, but they are counted as two planks. The waste % is overstated with it. The error is an overestimate of 1 plank per split plank.",
+    "evidence": "Room 4000×3000, gap 10, straight 1285×192 half, pipe box 50×300 at (2000, 900): exactly one plank is split into 2 pieces whose lengths sum to less than 1285. Actual needed 65, expected 64 (planks touched). Positive control without the obstacle: needed = planks touched. On the 'pillar' template (needed vs planks touched): straight 0° 95/94, straight 45° 120/118, herringbone 45° 293/290, herringbone 135° 288/284, chevron 0° 45° 300/296, chevron 0° 60° 305/299, basket 45° 473/470, herringbone 90° mirror (default project) 283/283.",
+    "fix": "In planLayout (geometry.js:418): `const planks = new Set(pieces.map(piece => piece.tile)).size; const needed = planks - reused;`. In straightLayout, count a reuse only when the head's tile has no other piece, otherwise the extra piece would lose its plank."
+  },
+  {
+    "id": "F-54",
+    "surface": "P3 silnik",
+    "severity": "ŚREDNIE",
+    "title": "Optymalizator przy jodełce 90° z odbiciem (domyślny projekt) przeszukuje złą siatkę przesunięć i pomija lepsze układy",
+    "paths": ["src/optimizer.js:77", "src/optimizer.js:80", "src/optimizer.js:82", "src/geometry.js:366", "src/geometry.js:369"],
+    "poc": "vitest::tests/unit/optimizer.test.js > D4 mirror > [F-54] with mirror on, the optimizer finds as good layouts as on the mirror image of the room",
+    "claim": "With the mirror on, planLayout maps an offset (dx, dy) to (−dx, dy) before rotating. optimizer.js adds the patternLattice vectors rotated by the angle but not mirrored. For 90° (rotation 0) the vector b = (w, w) becomes (−w, w) in pattern coordinates, which is not a lattice vector. So the search covers the wrong set of layouts: shifting by b changes the layout. The default project (herringbone 630×126, 90°, mirror on) is affected. At 45° and 135° the mirrored lattice happens to coincide, so those pass. Second proof: patterns.test.js > B3 periodicity > [F-54] herringbone 90° with mirror: shifting by the lattice vectors a and b keeps the layout.",
+    "evidence": "Default project (gap 12): the optimizer with the mirror on proposes 283 planks, 15.49% waste, 33 problem pieces at (−8, −8) for all three goals. Running it on the mirror image of the same room (mirror off, same anchor) finds 279 planks, 14.28%, 29 problem pieces at (−370, 260). That layout exists in the user's project: planLayout with mirror on at (370, 260) gives exactly 279 / 14.28% / 29 (asserted). The current layouts of both runs are identical (283 / 15.49% / 37, positive control). Periodicity, 630×126 mirror on, offset (137, 59): reference 299 / 19.840221%; +a gives the same, +b gives 297 / 19.300424%. The same pattern without the mirror is periodic (positive control).",
+    "fix": "In optimizer.js candidate(): `const flip = settings.pattern === 'herringbone' && settings.mirror ? -1 : 1;` and `sample(center.offsetX + flip * (x * Math.cos(angle) - y * Math.sin(angle)), center.offsetY + x * Math.sin(angle) + y * Math.cos(angle));`. The lattice then satisfies offset = M·R(angle)·v, which planLayout maps back to v for every angle."
+  },
+  {
+    "id": "F-55",
+    "surface": "P3 silnik",
+    "severity": "SUGESTIE",
+    "title": "Ostrzeżenie „za mała mijanka spoin” powtarza się dwa razy na jednym elemencie",
+    "paths": ["src/geometry.js:271", "src/app.js:347"],
+    "poc": "vitest::tests/unit/warnings.test.js > C4 what the warning count counts > [F-55] a piece too close to seams at both ends lists \"za mała mijanka spoin\" once",
+    "claim": "The seam check pushes the reason once per seam. A plank whose two ends are both too close to the seams of the previous row gets the same reason twice. The tooltip on the plan shows `piece.reasons.join(', ')` (app.js:347 at HEAD), so it reads 'za mała mijanka spoin, za mała mijanka spoin'. The warning count (per piece) and the optimizer (reasons.length > 0) are not affected.",
+    "evidence": "Room 2000×400, gap 0, planks 600×200, half stagger, minJoint 400: row-2 pieces at x 300–900 and 900–1500 have reasons ['za mała mijanka spoin', 'za mała mijanka spoin']; expected one entry. Precondition holds: all 4 row-2 pieces carry the reason and warnings = 4.",
+    "fix": "geometry.js:271: `for (const piece of seam.pieces) if (!piece.reasons.includes('za mała mijanka spoin')) piece.reasons.push('za mała mijanka spoin');`."
+  },
+  {
+    "id": "F-56",
+    "surface": "P3 silnik",
+    "severity": "ŚREDNIE",
+    "title": "Układ dla dużego rzutu w granicach importu liczy się kilkanaście sekund na wątku głównym",
+    "paths": ["src/geometry.js:130", "src/geometry.js:169", "src/geometry.js:182", "src/geometry.js:298", "src/app.js:457"],
+    "poc": "vitest::tests/unit/geometry.edge.test.js > A9 time on a large plan > [F-56] a plan at the import limits (149 corners, 50 obstacles, 50 m × 50 m) lays out within 3 s",
+    "claim": "Every plank is intersected with the whole floor surface (clipping.intersection(surface, …)), so the time grows with planks × surface vertices. The gap offset gives each obstacle rounded corners (about 21 vertices for a 450×450 pillar). render() (app.js:457 at HEAD) calls planLayout synchronously on every edit, so a large plan within the limits (150 corners, 50 obstacles) freezes the page. The optimizer repeats the same call 40–66 times in its worker.",
+    "evidence": "Vitest, this machine. 50 m × 50 m saw-tooth outline with 149 corners and 50 pillars of 450×450 (1273 surface vertices), straight 1285×192: 18478 ms (20932 ms in an earlier run), 10346 planks; budget 3000 ms. The plain 50 m × 50 m rectangle with the same planks (4 vertices): 136 ms. A 20 m × 15 m plan with 63 corners and 20 pillars, herringbone 630×126: 2645 ms.",
+    "fix": "Clip the surface once per row or band and intersect the planks with that strip. In rowTiles: `const strip = clipping.intersection(surface, [rectangle(box.left, y, box.right - box.left, width)]); if (!strip.length) return [];`, then pass `strip` to piecesInTile. For herringbone, chevron and basket, clip per band/spine/row of blocks in the same way, or skip polygons whose bounding box misses the plank."
+  },
+  {
+    "id": "F-57",
+    "surface": "P3 silnik",
+    "severity": "ŚREDNIE",
+    "title": "Tabela wariantów liczy zaimportowany wariant paneli z fugą, inaczej niż rzut po „Wczytaj”",
+    "paths": ["src/planning.js:56", "src/planning.js:94", "src/planning.js:96", "src/app.js:1103"],
+    "poc": "vitest::tests/unit/geometry.edge.test.js > A8 variants from an imported file > [F-57] the variants table computes an imported panels variant like the plan, ignoring a stray grout",
+    "claim": "normalizePlanning keeps a panels variant's settings as they are, including any `grout`, because validSettings(…, false) does not check grout. variantLayout passes those settings to planLayout unchanged. The plan (app.js:457) and the optimizer zero the grout for panels. So for an imported file, the variants table ('N szt. / m², odpad, ostrzeżenia') shows other numbers than the plan after 'Wczytaj'. A text grout gives '0 szt.' with no message.",
+    "evidence": "Default project with four imported panels variants; [needed, waste %, warnings] in the table vs on the plan: no grout [95, 19, 3] vs [95, 19, 3] (positive control); grout 4: [95, 20.84, 4] vs [95, 19, 3]; grout 300: [56, 17, 7] vs [283, 15.49, 37]; grout 'x': [0, 0, 0] vs [283, 15.49, 37]. All four variants pass validateProject.",
+    "fix": "planning.js variantLayout: `const settings = { ...variant.settings, grout: variant.material === 'tiles' ? variant.settings.grout : 0 };` and use it for both floorGeometry and planLayout. Also in normalizePlanning (planning.js:56) store `grout: 0` for panels variants."
+  }
+]

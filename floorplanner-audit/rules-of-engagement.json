@@ -1,0 +1,41 @@
+{
+  "schema": "roe/v1",
+  "_comment": [
+    "Rules of engagement for the Floor Planner audit, written after the security-conductor skill (KiroCrew).",
+    "The skill's scripts (scope_check.py, ledger.py) cannot run here because Python is not installed, so scope is",
+    "checked by hand against this file. Approved by the user together with the audit plan on 2026-12-22."
+  ],
+  "target": "web-floorplanner @ 360519f (github.com/Dave230/web-FloorPlanner, branch main)",
+  "approved_by": "Dawid Pela (plan accepted in chat, answer 1=tak)",
+  "rules": {
+    "scope": [
+      { "value": "path:src/", "reason": "The application code: import, share links, storage, rendering and exports." },
+      { "value": "path:index.html", "reason": "Static markup, the inline theme script and the dialogs." },
+      { "value": "path:package-lock.json", "reason": "Dependency versions for the advisory check." }
+    ],
+    "allowed_techniques": [
+      { "value": "static-code-review", "reason": "Reading the code proves the most and touches nothing." },
+      { "value": "dependency-audit", "reason": "npm audit against the committed lockfile." },
+      { "value": "local-unit-poc", "reason": "A Vitest test or a Playwright test against the local build on 127.0.0.1 is the proof of a finding." }
+    ],
+    "forbidden": [
+      { "value": "no-production-or-external-hosts", "reason": "No probe against the deployed site, Cloudflare or any other host." },
+      { "value": "no-changes-to-src-or-index-html", "reason": "Fixes wait for the user's choice after the report (phase 6)." },
+      { "value": "no-reading-credential-material", "reason": "No git credentials, tokens, browser profiles of the user or other secrets." },
+      { "value": "no-dos-or-broad-fuzzing", "reason": "Targeted inputs only; size limits are tested at the limit, not by exhausting the machine." },
+      { "value": "no-writes-outside-the-repository-tests-and-audit-folder", "reason": "Proofs live in tests/ and floorplanner-audit/; temporary browser profiles in the temp folder are removed after use." },
+      { "value": "no-network-egress-from-a-poc", "reason": "A proof talks only to the local preview server." }
+    ],
+    "severity_scale": [
+      { "value": "KRYTYCZNE: błąd w obliczeniach materiału, luka XSS lub w imporcie JSON, utrata danych użytkownika.", "reason": "Wrong purchase, compromised page or lost work." },
+      { "value": "WYSOKIE: błąd w eksporcie PDF/CSV/SVG, niedziałający przypadek brzegowy geometrii, problem z Cofnij/Ponów, zapis bez zgody.", "reason": "A real defect the user meets in normal work." },
+      { "value": "ŚREDNIE: spadek płynności przy dużych rzutach, problemy z układem na mniejszych ekranach, mylący komunikat.", "reason": "Degrades the work but does not corrupt it." },
+      { "value": "SUGESTIE: czytelność, Biome, podział dużych funkcji, brakująca warstwa obrony bez wykazanego ataku.", "reason": "Worth doing, no demonstrated harm." }
+    ],
+    "human_approval": [
+      { "value": "active-testing-beyond-local-build", "reason": "Anything beyond 127.0.0.1 waits for the user." },
+      { "value": "fixer-dispatch", "reason": "No fix until the user picks a finding after the report." }
+    ],
+    "report_schema": ["id", "surface", "severity", "title", "paths", "poc", "verifier_verdict", "status"]
+  }
+}

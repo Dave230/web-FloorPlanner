@@ -1,0 +1,11 @@
+[
+  {
+    "id": "F-75",
+    "verdict": "confirmed",
+    "reason": "Each tab loads the project once (HEAD src/app.js:2001-2004). After that, every edit runs queueSave (app.js:75-88), which sends the tab's whole in-memory copy to saveToLibrary (library.js:82-90). saveToLibrary does a blind put({...project, saved}) with no read or compare, and HEAD app.js has no BroadcastChannel, 'storage' or visibilitychange listener, so the tab that saves last replaces the other tab's saved edit. The expected value is right: tab 2 never touched the width, so a user expects 150 to survive (or at least a warning). The proof's own control of 126 is the default Poddasze panel width (src/project.js:84).",
+    "reproduced": "Proof run 2x (PW_PORT=4205, PW_TAG=V5, desktop-1440x900, -g F-75): fails both times at tests/e2e-pw/persistence.spec.js:180, 'the width saved from tab 1 is still there', expected 150, received 126. The precondition (tab 2 shows length 700), the tab-1 save (width 150) and the positive control (gap 10) all passed. An independent scratch spec (since deleted), also run 2x, read: tab2 width before its edit '126'; record after tab 2 {width:126, gap:10, length:700}; 1 record in the library; no dialogs in either tab; the only status text was 'zapisano'; tab 1 still showed width 150 and 'zapisano' after being brought to the front; after reloading, tab 1 showed width 126, gap 10. So tab 1's edit is gone while its UI says it is saved.",
+    "severity": "KRYTYCZNE",
+    "severity_reason": "This is silent loss of a saved edit, and the scale puts loss of user data at KRYTYCZNE. Tab 1 even keeps showing 'zapisano' for a change that is no longer stored, and the change disappears for good once that tab is reloaded or closed. README 'Ograniczenia' (HEAD README.md:69) says only that data stays in this browser and that there is no syncing between devices or accounts. It does not mention single-tab use or that two tabs in the same browser overwrite each other, so the documented limit does not cover this. The finder lowered it to WYSOKIE because two tabs are needed, but the scale has no likelihood factor. Keeping the planner open and opening it again from a bookmark is ordinary use. Flag for human if likelihood should count.",
+    "root_cause_group": "no cross-tab coordination: blind last-writer-wins put of the whole in-memory project"
+  }
+]

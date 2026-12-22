@@ -1,0 +1,24 @@
+[
+  {
+    "id": "F-91",
+    "surface": "P5 eksport",
+    "severity": "WYSOKIE",
+    "title": "Whole planks that cross a detail-page boundary get no number on any page of the installation PDF",
+    "paths": ["src/pdf.js:103", "src/pdf.js:106", "src/pdf.js:109", "src/pdf.js:110", "src/pdf.js:189"],
+    "poc": "playwright::tests/e2e-pw/exports.spec.js > P5a PDF plan pages > [F-91] every uncut plank of a 12 × 12 m herringbone 300 × 60 floor has its number on a plan page of the PDF",
+    "claim": "On detail pages drawNumber first clips the piece box to the fragment window (lines 103-106) and only then sizes the label from the clipped part (line 109), skipping it below 3.2 pt (line 110). A 60 mm plank that crosses a fragment line is split 40/20 mm: at the detail scale of 0.1925 pt/mm the 40 mm side is 7.7 pt wide, which gives a 4-digit label of 3.05 pt, so it is skipped. The 20 mm side is 3.85 pt wide (1.5 pt label), so it is skipped as well, or it falls under the 30% rule. The uncut plank has no number on any page, although the whole plank (11.55 pt) would take a 4.58 pt label, the size the other planks on the same pages get.",
+    "evidence": "12 × 12 m room, herringbone 300 × 60 (8160 elements, 477 cuts), scope 'Tylko rzut': 16 A4 landscape pages (overview + 15 fragments in a 3 × 5 grid), 549-568 numbers per fragment page, 0 overlapping pairs. 8122 of the 8160 numbers are found on the plan pages. 38 are missing: 36 uncut 300 × 60 planks plus 2 cuts (108 × 60, 168 × 60), all lying across the column lines x = 4000 and x = 8000 (CSV centres X = 3990 / 8010), e.g. 1080, 1285, 1510, 1756, 2041, 2272. Expected: no uncut plank missing. Actual: 36. See artifacts/exports/F-91-room-12x12-herringbone-300x60-p2.png and -p3.png: the right edge of fragment 1 and the left edge of fragment 2 show plank slivers without numbers.",
+    "fix": "In drawNumber, size the label from the unclipped piece box (the values before lines 104-105) and give every piece one home fragment, the one that contains its box centre. On the home fragment always draw the label, with its centre clamped into the window: x = clamp((a+b)/2, window.x + w/2, window.x + window.w - w/2), and the same for y. Keep the 30% and fit tests (lines 106, 110) only for the extra copies on neighbouring fragments. Pass the fragment's world box to drawNumber, so it can test the centre against it."
+  },
+  {
+    "id": "F-92",
+    "surface": "P5 eksport",
+    "severity": "ŚREDNIE",
+    "title": "Narrow cut strips have a cut card in the PDF but no number on any plan page",
+    "paths": ["src/pdf.js:109", "src/pdf.js:110", "src/pdf.js:157", "src/pdf.js:161"],
+    "poc": "playwright::tests/e2e-pw/exports.spec.js > P5a PDF plan pages > [F-92] every cut piece with a card in the 12 × 12 m herringbone 630 × 126 PDF has its number on a plan page",
+    "claim": "The zoom of the detail pages is chosen from the median short side of all pieces (lines 157 and 161), and drawNumber silently skips any label under 3.2 pt (line 110). Cut strips 18 mm wide come out about 2.8 pt wide at the detail scale of 0.155 pt/mm, so their numbers are printed on no page. Each strip still gets its own card ('Docinki do wykonania'), so a user holding card #1045 cannot find 1045 on the plan. The card's small locator map is the only hint, and at 64 × 36 pt for a 12 m room it does not show an 18 mm strip.",
+    "evidence": "12 × 12 m room, herringbone 630 × 126 (1920 elements, 228 cuts), scope 'Cała instrukcja', filter 'Pozostałe docinki': 32 pages. Pages 1-13 are A4 landscape (overview + 12 fragments, 3 × 4), with 162-172 numbers per fragment and 0 overlapping pairs. Pages 14-32 are 19 A4 portrait card pages holding 228 cards. 1881 of the 1920 numbers are found on the plan pages. 39 cards have no number on any plan page, and every one of them is a strip 18 mm wide (narrowest 18, widest 18) along the right and bottom walls, e.g. '1045;10;18;114;tak', '1046;10;618;18;tak', '1220;11;630;18;tak', '1920;20;18;18;tak'. Expected: 0 such cards. Actual: 39. See artifacts/exports/F-92-room-12x12-herringbone-630x126-p4.png: the right wall strips show no numbers.",
+    "fix": "When a piece's box cannot hold a 3.2 pt label (line 110), draw its number anyway at a fixed readable size (for example 5 pt), placed inward from the piece, with a 0.3 pt leader line to the piece centre. Alternatively, print a note under the fragment such as 'Bez numeru na rzucie: #1045, #1046 … (paski przy ścianie)'. A smaller part of the fix is to choose the detail zoom (lines 157-161) from the narrowest cut piece as well as from the median, within the 20-page limit."
+  }
+]

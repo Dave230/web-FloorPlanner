@@ -1,0 +1,38 @@
+[
+  {
+    "id": "F-23",
+    "verdict": "confirmed",
+    "reason": "createShareLink (src/share.js:41-47) has no size check, readShareLink refuses more than 200,000 encoded characters (share.js:7, 60), and shareProject (src/app.js:1810-1815) reports the link as copied. My own generator, built with the product's validateProject/validRing/createShareLink, reproduces this. It also shows that the trigger sits only at the edge of the format: about 190-195 rings of 150 vertices (about 28,700-29,400 vertices) with 1 mm coordinates. A plan drawn with the default 50 mm snap never gets there, even with every limit maxed.",
+    "reproduced": "Proof run twice (vitest, tests/unit/security/s2-share.test.js:141). Both runs: expected outcome 'opens', actual 'refused: Link jest zbyt długi.', encoded 203,162, JSON 435,758 bytes. The positive control (50 zones) passed. My check is floorplanner-audit/artifacts/verify-V10/size.mjs. With every limit maxed (room 150, 50 obstacles, 50 slopes, 100 zones, all of 150 points, 12 variants, 80-char labels) and 1 mm coordinates: 209,584 encoded, refused. With short labels: 208,444, refused. On a 50 mm grid: 121,871, opens. On a 10 mm grid: 159,959, opens. Threshold with 1 mm coordinates: 190 rings gave 199,818 (opens) and 195 rings gave 204,634 (refused). A plausible large real plan (30-point room, 20 obstacles, 10 slopes, 100 rulers) gives a 2,549-character link.",
+    "severity": "SUGESTIE",
+    "severity_reason": "The editor's caps equal the validation caps (app.js:1054, 1092, 1312-1313, 1392, 1609, 1700; validRing max 150 points, geometry.js:83). So a user can reach the limit only by hand-placing about 29,000 vertices with snap turned off, or by importing a machine-generated file. The outcome is a misleading 'Link skopiowany' toast, with no data loss. Export still works. With no realistic trigger, this is a missing consistency check between the creator and the reader. It is below ŚREDNIE.",
+    "root_cause_group": "share-size-limits-not-shared"
+  },
+  {
+    "id": "F-24",
+    "verdict": "confirmed",
+    "reason": "validateProject only trims the ends of the name (src/project.js:170, 180), and openSharedLink concatenates it into window.confirm (src/app.js:1836). A shared name containing line breaks therefore adds the sender's own lines to the prompt. The link is made by the product's createShareLink, and the expected one-line prompt is reasonable. F-24 is a subset of F-34 (same sink, same cause, F-34 adds bidi controls), so it should be merged into F-34.",
+    "reproduced": "Run twice on desktop-1440x900 (Edge, dist from 360519f). The proof fails at tests/e2e-pw/security-s2.spec.js:97: expected the prompt not to match /[\\r\\n]/. Actual prompt: 'Ten link zawiera projekt „Salon”.\\n\\nTwoje projekty zostaną zachowane. Kliknij OK, aby kontynuować.\\n\\n„Salon”. Wczytać go jako nową kopię w Twojej bibliotece?'. Preconditions passed: one dialog, and it contains the injected sentence.",
+    "severity": "SUGESTIE",
+    "severity_reason": "Pressing OK does only what the link already does: it adds a copy to the library. The current project is kept, and unsaved work is guarded by the second confirm (app.js:1846). confirm() shows plain text, so there is no HTML/XSS. This is a missing defence layer.",
+    "root_cause_group": "unsanitised-name-in-native-dialog"
+  },
+  {
+    "id": "F-25",
+    "verdict": "confirmed",
+    "reason": "The fragment is read once at startup (src/app.js:2000-2001, openSharedLink at 1824-1825), and HEAD app.js has no 'hashchange' or 'popstate' listener. A fragment-only navigation of the open app is a same-document navigation in Edge, so the link is ignored with no feedback. I checked the browser behaviour separately with a scratch spec (since deleted). A CDP Page.navigate with transitionType 'typed', which is the closest automatable equivalent of pasting into the address bar, and an in-page <a href='#p=1.…'> click both kept the document, fired one hashchange, showed no dialog and kept the recipient's project. A typed navigation that also changes the query string reloaded and asked.",
+    "reproduced": "Proof run twice on desktop-1440x900. It fails at tests/e2e-pw/security-s2.spec.js:111: expected {dialogs: 1, name: 'Projekt Ani'}, actual {dialogs: 0, name: 'Mój pokój'}. The same-document precondition passed. Scratch check, two runs each: TYPED {same: true, hashchanges: 1, link: true, dialogs: 0, name: 'Pokój'}, CLICK the same, CONTROL (different query) {same: false, dialogs: 1, name: 'Projekt Ani'}. The real omnibox cannot be driven by Playwright. That CDP 'typed' navigation behaves like the omnibox is an inference.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "No data is lost and a manual reload opens the link, because the fragment stays in the URL. Most links clicked in a messenger or e-mail open a new tab and work. The failure needs the link to be pasted into an already-open app tab, which is a common habit. There the app gives no feedback, so the user concludes the link is broken. This fits 'misleading message', at the low end of ŚREDNIE.",
+    "root_cause_group": "share-link-read-only-at-startup"
+  },
+  {
+    "id": "F-34",
+    "verdict": "confirmed",
+    "reason": "Same cause as F-24: validateProject keeps inner control and bidi characters in the name (src/project.js:180), and app.js:1836 concatenates the name into confirm(). The proof shows that line breaks and U+202E reach the dialog text. The claim that U+202E visibly reverses the app's question was not demonstrated, because the test checks characters, not rendering. The delete confirmation at app.js:1895 has the same concatenation, but the proof does not exercise it.",
+    "reproduced": "Run twice on desktop-1440x900. The proof fails at tests/e2e-pw/security-s3.spec.js:210: expected no match for /[\\n\\r\\u202a-\\u202e\\u2066-\\u2069]/. Actual prompt: 'Ten link zawiera projekt „Salon”.\\n\\nLink sprawdzony przez Planer podłogi. Kliknij OK.\\n\\u202e”. Wczytać go jako nową kopię w Twojej bibliotece?'. Preconditions passed: validateProject returned the name unchanged, and there was one dialog containing the app's own question.",
+    "severity": "SUGESTIE",
+    "severity_reason": "This is plain text in a native dialog. Pressing OK only adds a copy, which the link already does, and unsaved work is guarded by a second confirm. This is a missing defence layer with no harm demonstrated.",
+    "root_cause_group": "unsanitised-name-in-native-dialog"
+  }
+]

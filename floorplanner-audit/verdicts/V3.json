@@ -1,0 +1,20 @@
+[
+  {
+    "id": "F-21",
+    "verdict": "confirmed",
+    "reason": "In openSharedLink the preview branch calls loadProject(shared, true) (HEAD src/app.js:1832). With create=true, loadProject sets dirty = true (1854) and calls queueSave() (1860), and queueSave -> saveToLibrary puts the record (src/library.js:87). Every reading gets a fresh crypto.randomUUID() id (src/share.js:63), so each opening adds one more copy. The intended behaviour is that a preview saves nothing: the comment at app.js:1831 says 'nothing is saved until the recipient edits', the comment at app.js:98-99 says the first edit or 'Edytuj kopię' makes it the recipient's copy, and the #previewEdit handler (app.js:118-125) calls queueSave and shows 'Projekt zapisany jako Twoja kopia', which would be pointless if the copy were already saved. The generic comment at app.js:1823 ('opening it adds a copy') and README 'Udostępnianie'/'Link' do not say a preview is saved, and README says only the edit link gives the recipient a copy.",
+    "reproduced": "3 runs (desktop-1440x900 twice, laptop-1366x768 once), PW_PORT=4203, PW_TAG=V3, PW_SKIP_BUILD=1. The test fails at tests/e2e-pw/security-s2.spec.js:52 every time, after its preconditions pass (preview bar visible, name 'Projekt Ani', saveState 'podgląd', no dialogs). Actual: ['Mój pokój','Projekt Ani','Projekt Ani']. Expected: ['Mój pokój']. The control test 'a preview link asks nothing and leaves the recipient's own saved project untouched' passed. My own scratch spec used a hand-built deflate link (not createShareLink) and opened it once with no edit. The library then held ['Własny','Cudzy'] with no dialog while the status said 'podgląd', and 'Cudzy' appeared in the Projekty list. The dist bundle's openSharedLink and loadProject match HEAD. The working-tree diff in src/app.js only touches the rulers code.",
+    "severity": "WYSOKIE",
+    "severity_reason": "This is the scale's 'saving without consent'. For the edit link the app asks window.confirm before it adds a copy. The preview link writes the same copy silently while the UI shows 'podgląd', and every view adds another duplicate. This sits at the low end of WYSOKIE: no user data is lost or changed (the recipient's own record is byte-identical, per the passing control), and the copies can be deleted from Projekty.",
+    "root_cause_group": "preview-link-saves-via-loadProject-create"
+  },
+  {
+    "id": "F-22",
+    "verdict": "confirmed",
+    "reason": "The unrequested save from F-21 goes through saveToLibrary, which also writes settings.active = shared id (src/library.js:88). On the next plain start, openSharedLink returns false, and lastProject() (library.js:66-71) returns that active record, which app.js:2001-2004 loads. Without the F-21 save, 'active' would still point at the recipient's project, as the test's positive control shows.",
+    "reproduced": "3 runs (desktop twice, laptop once). The positive control passed: a plain visit after seeding showed 'Mój pokój', and the preview showed 'Projekt Ani'. The test fails at tests/e2e-pw/security-s2.spec.js:65: Expected 'Mój pokój', Received 'Projekt Ani'. In my scratch spec, settings.active held the shared project's id ('Cudzy') after one preview with no edit, where before it held the recipient's id. A later edit link that the user declined also fell back to lastProject and opened the shared project.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "Nothing is lost. The recipient's project is unchanged and one click away in Projekty. The defect makes the app open someone else's plan as the current project, which misleads the user. That is closest to ŚREDNIE and adds nothing that WYSOKIE covers beyond F-21.",
+    "root_cause_group": "preview-link-saves-via-loadProject-create"
+  }
+]

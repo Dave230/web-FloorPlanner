@@ -1,0 +1,62 @@
+[
+  {
+    "id": "F-21",
+    "surface": "S2 share links",
+    "severity": "WYSOKIE",
+    "title": "Opening a preview link (&view=1) saves the shared project into the recipient's library without any edit",
+    "paths": ["src/app.js:1831", "src/app.js:1832", "src/app.js:1854", "src/app.js:1860", "src/library.js:82", "src/share.js:63"],
+    "poc": "playwright::tests/e2e-pw/security-s2.spec.js > S2 share links in the app > [F-21] a preview link does not add the project to the recipient's library until they edit",
+    "claim": "openSharedLink handles a preview link with loadProject(shared, true). With create=true, loadProject sets dirty = true and calls queueSave(), so saveToLibrary writes the shared project to IndexedDB while the preview bar still says 'podgląd'. readShareLink gives every opening a new random id, so each visit of the same preview link adds one more copy. This breaks the promise of the code comment ('nothing is saved until the recipient edits'), the share menu ('Odbiorca ogląda rzut') and the 'Edytuj kopię' toast ('Projekt zapisany jako Twoja kopia'). The recipient's own record is not changed (the passing control test 'a preview link asks nothing and leaves the recipient's own saved project untouched' shows this), so no data is lost.",
+    "evidence": "Desktop 1440x900, built dist from 360519f. The recipient's library held ['Mój pokój']. The same preview link was opened twice and nothing was edited. Precondition held: the preview bar was visible, the name was 'Projekt Ani', the save state was 'podgląd', and there were no dialogs. Actual library: ['Mój pokój', 'Projekt Ani', 'Projekt Ani']. Expected: ['Mój pokój']. The test fails at tests/e2e-pw/security-s2.spec.js:52. Result was the same on 3 runs.",
+    "fix": "Load the preview without saving. Give loadProject an option, e.g. `async function loadProject(next, create = false, { save = true } = {})`, set `dirty = create && save`, and use `if (create && save) queueSave(); else if (!create) setActive(project.id)...`. In openSharedLink's view branch call `loadProject(shared, true, { save: false })`. The first edit already saves through recordEdit -> queueSave, and '#previewEdit' already calls queueSave (app.js:118-125). Leaving the preview with Esc and no edit should then show 'niezapisano' (set dirty = true in leavePreview while the copy is not yet in the library), so the status does not claim 'zapisano'.",
+    "governance": "unavailable"
+  },
+  {
+    "id": "F-22",
+    "surface": "S2 share links",
+    "severity": "ŚREDNIE",
+    "title": "After only looking at a preview, the next normal visit opens the sender's project instead of the recipient's own",
+    "paths": ["src/app.js:1860", "src/library.js:88", "src/library.js:66", "src/app.js:2001", "src/app.js:2004"],
+    "poc": "playwright::tests/e2e-pw/security-s2.spec.js > S2 share links in the app > [F-22] after only looking at a preview, the next visit opens the recipient's own project",
+    "claim": "The unrequested save from F-21 runs saveToLibrary, which also stores the shared id as the 'active' project (library.js:88). On the next plain visit, startup calls lastProject(), which returns the active record, so the app opens the sender's project as the current one. The recipient's own project is still in 'Projekty', so nothing is lost. The user does, however, find someone else's plan where their own was. This has the same root cause as F-21, and the F-21 fix (no save while previewing) removes it too. The verifier may merge the two.",
+    "evidence": "Positive control: a plain visit after seeding opened 'Mój pokój'. Then the preview link was opened and nothing was edited: preview bar visible, name 'Projekt Ani'. On the next visit to '/', the name field showed 'Projekt Ani'. Expected: 'Mój pokój'. The test fails at tests/e2e-pw/security-s2.spec.js:65. Result was the same on 3 runs.",
+    "fix": "Fixed by the F-21 change: a preview that is not saved never calls saveToLibrary, so the 'active' key keeps the recipient's own project. If a save on preview is kept on purpose, it must not update 'active'. In that case split saveToLibrary into a put and a separate setActive, and call setActive only on the first edit or on 'Edytuj kopię'.",
+    "governance": "unavailable"
+  },
+  {
+    "id": "F-23",
+    "surface": "S2 share links",
+    "severity": "ŚREDNIE",
+    "title": "The creator makes, and reports as copied, a link for a valid project that the app's own reader refuses as too long",
+    "paths": ["src/share.js:41", "src/share.js:46", "src/share.js:7", "src/share.js:60", "src/app.js:1810", "src/app.js:1813"],
+    "poc": "vitest::tests/unit/security/s2-share.test.js > S2 share links: size limits of the creator and the reader agree > [F-23] a valid project at the format limits gets a link the app can open, or no link at all",
+    "claim": "createShareLink has no size check, and shareProject only warns above 6000 characters ('Link skopiowany, ale jest długi …'). readShareLink refuses more than 200,000 encoded characters. A project that validateProject accepts can still be larger than that: a 150-point room, 50 obstacles and 50 slopes of 150 points, 100 zone marks of 150 points, 12 variants and 80-character labels, all inside a 40 m plan. The author is told the link was copied, and the recipient gets 'Nie można wczytać projektu z linku. Jest uszkodzony albo zbyt długi.' The JSON limit (1,000,000 bytes) is not reachable this way: the largest valid project is about 436 kB. Reaching the encoded limit needs about 200 rings with 150 points each, so this happens only at the edge of the format.",
+    "evidence": "Every ring passed validRing, and validateProject kept 50 obstacles, 50 slopes, 100 marks and 12 variants. Positive control: the same project with 50 zones made a link that opened. Full project: encoded 203,162 characters, JSON 435,758 bytes, outcome 'refused: Link jest zbyt długi.'. Expected: the link opens, or createShareLink throws so shareProject shows its existing 'Użyj Eksportuj' message. The test fails at tests/unit/security/s2-share.test.js:141. The size is stable because the test uses a fixed project id.",
+    "fix": "Make the creator use the reader's limits. In createShareLink: `const encoded = toBase64Url(packed); if (json.length > maxJson || encoded.length > maxEncoded) throw new Error('Projekt jest zbyt duży na link.'); return location.origin + location.pathname + prefix + encoded + (view ? '&view=1' : '');`. shareProject's existing catch (app.js:1819-1820) then shows 'Nie udało się utworzyć linku. Użyj Eksportuj, aby zapisać plik.'",
+    "governance": "unavailable"
+  },
+  {
+    "id": "F-24",
+    "surface": "S2 share links",
+    "severity": "SUGESTIE",
+    "title": "Line breaks in a shared project's name pass validation and let the sender add their own lines to the browser's confirm prompt",
+    "paths": ["src/project.js:170", "src/project.js:180", "src/app.js:1836"],
+    "poc": "playwright::tests/e2e-pw/security-s2.spec.js > S2 share links in the app > [F-24] the question for an edit link shows the shared project's name on one line",
+    "claim": "validateProject only checks that the name is a string of at most 80 characters and trims its ends. Line breaks and other control characters inside the name are kept. The edit-link prompt concatenates the name into window.confirm. It is plain text, so this is not XSS. However, a 79-character name can close the quote and add separate lines such as 'Twoje projekty zostaną zachowane. Kliknij OK, aby kontynuować.' The prompt only decides whether a copy is added, which a sender can already get through the normal link. So no harm beyond that is demonstrated, and this is a missing defence layer. The name field (input type=text) cannot hold line breaks, so a user never types such a name.",
+    "evidence": "Precondition: validateProject accepted the name unchanged, one dialog was shown, and it contained the injected sentence. Actual dialog text: 'Ten link zawiera projekt „Salon”.\\n\\nTwoje projekty zostaną zachowane. Kliknij OK, aby kontynuować.\\n\\n„Salon”. Wczytać go jako nową kopię w Twojej bibliotece?'. Expected: no line break. The test fails at tests/e2e-pw/security-s2.spec.js:97.",
+    "fix": "Normalise names in validateProject: `name: source.name.replace(/[\\p{Cc}\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+/gu, ' ').trim() || 'Bez nazwy'`. Apply the same replace in planning.js `name()` (labels, variant names), which has the same gap.",
+    "governance": "unavailable"
+  },
+  {
+    "id": "F-25",
+    "surface": "S2 share links",
+    "severity": "ŚREDNIE",
+    "title": "A share link opened in a tab where the app already runs is silently ignored",
+    "paths": ["src/app.js:1824", "src/app.js:1825", "src/app.js:2000", "src/app.js:2001"],
+    "poc": "playwright::tests/e2e-pw/security-s2.spec.js > S2 share links in the app > [F-25] a share link opened in a tab where the app already runs is not ignored",
+    "claim": "openSharedLink reads location.hash only once, at startup (app.js:2001), and app.js has no 'hashchange' listener. A link pasted into the address bar of the open app differs only in its fragment, so the browser does not reload the page. The app neither asks nor shows a toast, and the link stays in the address bar until the user reloads by hand. Nothing is lost or corrupted. The user is left believing the link is broken.",
+    "evidence": "The recipient's app was open at '/' with 'Mój pokój'. page.goto('/#p=1.…') was a same-document navigation: a marker set on window survived, and location.hash held the link. After 1.5 s: dialogs 0 and name 'Mój pokój'. Expected: dialogs 1 (the 'Wczytać go jako nową kopię' prompt) and name 'Projekt Ani', which is what the same link gives on a fresh load (passing test 'an edit link asks first, then adds a copy…'). The test fails at tests/e2e-pw/security-s2.spec.js:111.",
+    "fix": "Add `window.addEventListener('hashchange', () => { if (hasShareLink(location.hash)) openSharedLink(); });` after the startup call. openSharedLink already clears the fragment. loadProject already waits for saveQueue and asks 'Bieżący projekt ma niezapisane zmiany…' when dirty, so the recipient's unsaved work stays protected. Also call leavePreview() before loading an edit link, if a preview is open.",
+    "governance": "unavailable"
+  }
+]

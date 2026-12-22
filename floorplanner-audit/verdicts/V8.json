@@ -1,0 +1,29 @@
+[
+  {
+    "id": "F-11",
+    "verdict": "confirmed",
+    "reason": "validSettings (project.js:116-123) checks only known fields, and validateProject then spreads the source objects (project.js:193, 195); normalizePlanning spreads variant settings (planning.js:56). Every other part of the project is rebuilt field by field, so extra keys of any size and type survive validation, autosave and export. Object.prototype is not polluted, and no harm beyond storing junk data the user chose to import is shown here; the grout effect is F-12.",
+    "reproduced": "Vitest, 2 runs (tests/unit/security/s1-import.test.js:96-100): settings unknown keys ['notes','grout','extra','__proto__'], expected []; tileSettings ['payload'], expected []; variant settings ['payload'], expected []; serialized size 5246278, expected < 2048. Playwright desktop-1440x900, PW_PORT 4208, 2 runs (security-s1.spec.js:154): IndexedDB record keys ['notes'] and size >= 100000, expected keys [] and size < 100000. In both runs the positive controls held: settings.length 630, tileSettings.grout 2, one variant, top-level key dropped, import toast shown.",
+    "severity": "SUGESTIE",
+    "severity_reason": "This is a missing defence layer. The parked data reaches only the library of the user who imported the file, and the 20 MB import limit already bounds it. No prototype pollution, XSS or wrong figure follows from it alone.",
+    "root_cause_group": "settings copied by spread at import (project.js:193-195, planning.js:56)"
+  },
+  {
+    "id": "F-12",
+    "verdict": "confirmed",
+    "reason": "A panels variant is validated with validSettings(..., false), which ignores grout (planning.js:53), and is stored as-is (planning.js:56). variantLayout passes it unchanged to planLayout (planning.js:94-96), while render (app.js:457), currentVariant (planning.js:77) and the optimizer (app.js:162) force grout 0 for panels. So the 'Warianty układu' row disagrees with the plan shown after 'Wczytaj'. The expected value (283) is the app's own count for the same settings in the 'Bieżący układ' row and in the 'Bez fugi' control row. Panels have no grout in the product, so matching that count is the right expectation.",
+    "reproduced": "Playwright desktop-1440x900, PW_PORT 4208, 2 runs (security-s1.spec.js:140): 'Fuga 50' row '193 szt. / 15,3 m²', expected '283 szt. / 22,5 m²'. In both runs the control row 'Bez fugi' equaled the current layout. Vitest, 2 runs: s1-import.test.js:135 needed 193, expected 283; s1-import.test.js:148 with grout '5' gave { needed: 0, message: undefined }, expected { needed: 283, message: undefined }. Reachability check (scratch spec tests/e2e-pw/verify-V8.spec.js, run 2 times, then deleted): I set tiles with grout 4 and saved a variant. I switched to panels and saved a variant. I loaded the tiles variant with 'Wczytaj', switched to panels and saved again. Every panels variant was stored with grout 0, and every panels row showed 283 szt. like the current layout. The panels project.settings had no grout key.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "The trigger needs a hand-edited or crafted file, or a share link built from one. No app version writes it. Variants first appeared in 0c2771d together with currentVariant's `grout = material === 'tiles' ? grout : 0`, and that code is unchanged in every later commit up to 360519f. Switching material keeps panels and tiles settings in separate objects (app.js:42, 1263-1269). The grout field is hidden for panels (app.js:663). The wrong figure appears only in the comparison table. After 'Wczytaj', the summary, shopping list, PDF and installation use grout 0 and are correct. Beyond what a file author can already do (put any valid settings in a variant), the defect adds a table row that contradicts the plan, or '0 szt.' with no explanation for text grout. That is a misleading message, not a wrong material calculation on the documented path. KRYTYCZNE or WYSOKIE would overstate it.",
+    "root_cause_group": "settings copied by spread at import (project.js:193-195, planning.js:56)"
+  },
+  {
+    "id": "F-57",
+    "verdict": "confirmed",
+    "reason": "Same defect as F-12: same lines (planning.js:56, 94-96; app.js:1103), same mechanism and same fix. The proof compares variantLayout on the stored variant against variantLayout with grout 0, which is exactly what render computes (same floorGeometry with settings.gap and joints, same start room[0]; app.js:453-457). It should be merged into F-12 as a duplicate.",
+    "reproduced": "Vitest, 2 runs (geometry.edge.test.js:271): 'fuga 4' table [95, 20.84, 4], expected plan [95, 19, 3]. Logged results, identical in both runs: 'bez fugi' [95,19,3] vs [95,19,3] (control); 'fuga 300' [56,17,7] vs [283,15.49,37]; 'fuga tekst' [0,0,0] vs [283,15.49,37]. All four variants passed validateProject.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "Same as F-12. The trigger is a crafted file only, and the wrong numbers appear only in the comparison table, which disagrees with the plan after 'Wczytaj'.",
+    "root_cause_group": "settings copied by spread at import (project.js:193-195, planning.js:56)"
+  }
+]
