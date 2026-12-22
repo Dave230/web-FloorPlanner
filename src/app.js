@@ -1,5 +1,5 @@
 import './style.css';
-import { bounds, containsObstacle, floorGeometry, planLayout, projectOntoEdge, rectangle, validRing, wallClearances } from './geometry.js';
+import { bounds, containsObstacle, floorGeometry, planLayout, projectOntoEdge, rectangle, roomFits, validRing, wallClearances } from './geometry.js';
 import { angles, cleanName, groutSizes, newProject, patternLabels, recommendedReserve, reserveAdvice, reserveRange, templateGeometry, validateProject } from './project.js';
 import { formatMoney, formatNumber, materialCost, rolls, normalizeCosts, shoppingList, shoppingTotal, skirtingBoards, underlayCost } from './costs.js';
 import { getProject, importLibrary, lastProject, listProjects, onLibraryChange, removeFromLibrary, saveToLibrary, setActive } from './library.js';
@@ -786,6 +786,11 @@ function setMode(nextMode) {
 }
 
 function changeGeometry(room, obstacles, template, fit = false) {
+  if (!roomFits(room)) {
+    toast('Pomieszczenie może mieć najwyżej 20 × 20 m.');
+    scheduleRender();
+    return false;
+  }
   if ((fit || room.length !== project.room.length) && JSON.stringify(room) !== JSON.stringify(project.room)) {
     project.wallPriorities = [];
     project.planning.symmetry = [];
@@ -1800,6 +1805,11 @@ $('#applyGeometry').addEventListener('click', () => {
     $('#geometryError').textContent = 'Sprawdź współrzędne: użyj różnych punktów w zakresie ±100 000 mm i unikaj przecinania boków.';
     return;
   }
+  if (!roomFits(geometryDraft[0])) {
+    shapeOptions(0);
+    $('#geometryError').textContent = 'Pomieszczenie może mieć najwyżej 20 × 20 m (20 000 mm w każdą stronę).';
+    return;
+  }
   setMode('inspect');
   changeGeometry(geometryDraft[0], geometryDraft.slice(1), 'custom', true);
   geometryDialog.close();
@@ -1837,8 +1847,11 @@ $('#save').addEventListener('click', async () => {
   }
 });
 
+// The file starts with a note: it is for import into the planner, not for editing by hand (F-12). The import skips
+// the note (validateProject keeps only known fields).
+const jsonNote = 'Plik do importu w Planerze podłogi. Nie edytuj go ręcznie: zmiany mogą uszkodzić projekt albo dać złe wyliczenia.';
 function downloadJSON(name, data) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ uwaga: jsonNote, ...data }, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;

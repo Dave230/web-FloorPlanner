@@ -79,6 +79,13 @@ export function containsObstacle(room, obstacle) {
   return clipping.difference([obstacle], [room]).every(polygon => polygonArea(polygon) < epsilon);
 }
 
+// A room fits in 20 × 20 m. Bigger plans take seconds to lay out in the browser (F-56) and are not one room.
+export const maxRoomSize = 20000;
+export function roomFits(ring) {
+  const { left, top, right, bottom } = bounds(ring);
+  return right - left <= maxRoomSize && bottom - top <= maxRoomSize;
+}
+
 export function validRing(ring) {
   if (!Array.isArray(ring) || ring.length < 3 || ring.length > 150) return false;
   if (!ring.every(point => Array.isArray(point) && point.length === 2

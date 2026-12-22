@@ -12,7 +12,7 @@ Repozytorium: [github.com/Dave230/web-FloorPlanner](https://github.com/Dave230/w
 - **Optymalizacja:** wskazujesz ważne ściany lub strefy i symetrię, a aplikacja szuka przesunięcia układu z mniejszą liczbą problematycznych docinków.
 - **Instrukcja montażu:** numerowany rzut z lupą, karty docinków z wymiarami i mapką miejsca, odhaczanie postępu oraz eksport do PDF, CSV i SVG.
 - **Udostępnianie:** przycisk „Udostępnij” daje dwa linki z całym projektem w adresie: do podglądu (pełny ekran, bez panelu bocznego, tryb „Przesuń widok”, przycisk do instrukcji montażu) i do edycji (odbiorca dostaje kopię). Dane nie trafiają na żaden serwer.
-- **Biblioteka projektów:** automatyczny zapis w przeglądarce (IndexedDB), warianty układu do porównania, import i eksport do JSON.
+- **Biblioteka projektów:** automatyczny zapis w przeglądarce (IndexedDB), warianty układu do porównania, import i eksport do JSON. Plik JSON służy tylko do importu: nie edytuj go ręcznie, bo zmiany mogą uszkodzić projekt albo dać złe wyliczenia.
 
 ## Jak używać
 
@@ -66,6 +66,7 @@ Numeracja idzie rzędami od punktu startowego. Żeby zacząć montaż od konkret
 - Aplikacja liczy elementy w sztukach. Nie przelicza ich na paczki i nie liczy kosztu, a szacunek nie zawiera zapasu montażowego.
 - Optymalizacja porównuje próbki przesunięć układu. To nie jest gwarancja globalnego minimum ani pełna optymalizacja odpadu. Tryb ekonomiczny prostego układu używa prostokątnej resztki z końca poprzedniego rzędu.
 - Mijanka styków jest sprawdzana tylko w układzie prostym. Chevron i koszyk nie mają takiej kontroli.
+- Pomieszczenie może mieć najwyżej 20 × 20 m. Emoji i znaki spoza alfabetu łacińskiego i cyrylicy nie drukują się w PDF (czcionka Roboto ich nie ma).
 - Projekt to jedno pomieszczenie. Dane są tylko w przeglądarce, na bieżącym adresie. Nie ma kont ani synchronizacji, więc do przeniesienia na inne urządzenie służy eksport JSON albo link.
 
 ## Uruchomienie lokalne

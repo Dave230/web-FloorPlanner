@@ -1,4 +1,4 @@
-import { rectangle, validRing } from './geometry.js';
+import { rectangle, roomFits, validRing } from './geometry.js';
 import { normalizePlanning } from './planning.js';
 import { defaultCosts, normalizeCosts } from './costs.js';
 
@@ -176,7 +176,7 @@ export const cleanName = name => String(name).replace(nameNoise, ' ').replace(/ 
 export function validateProject(source) {
   const s = source?.settings;
   if (source?.version !== 1 || typeof source.name !== 'string' || source.name.length > 80
-      || !validRing(source.room) || !Array.isArray(source.obstacles) || source.obstacles.length > 50
+      || !validRing(source.room) || !roomFits(source.room) || !Array.isArray(source.obstacles) || source.obstacles.length > 50
       || !source.obstacles.every(validRing) || !validSettings(s)
       || (source.slopes !== undefined && (!Array.isArray(source.slopes) || source.slopes.length > 50 || !source.slopes.every(validRing)))
       || (source.tileSettings !== undefined && !validSettings(source.tileSettings, true))) {

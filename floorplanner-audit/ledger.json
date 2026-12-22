@@ -21,8 +21,8 @@
         "reproduced":  "npx vitest run tests/unit/geometry.edge.test.js -t A7, 2 runs, same result: control PASS (16400 mm, inner 4, outer 4, 8 pcs). Flush pillar 600x400 at (1000,0): actual total 16000 (walls 14000 + around 2000), inner 4, outer 4, 8 pcs; expected 14800 = 14000 - 600 + 400 + 600 + 400, inner 6, outer 2, ceil(14800*1.1/2400 = 6.78) = 7 pcs. Overlapping 1000x1000 at x=1000 and x=1500: actual 22000 (around 8000), outer 8, ceil(10.08) = 11 pcs; expected union 1500x1000, 14000 + 5000 = 19000, inner 4, outer 4, ceil(8.71) = 9 pcs. 600x600 at (5000,500), wholly outside the 4000 mm room: actual 16400, outer 4, ceil(7.52) = 8 pcs; expected 14000, inner 4, outer 0, ceil(6.42) = 7 pcs. check.mjs gives the same expected values from clipping.difference([room], ...obstacles).",
         "root_cause_group":  "costs.js skirtingBoards measures raw input rings instead of the floor outline",
         "duplicate_of":  null,
-        "status":  "fixed",
-        "fixed_in":  "8f0a837"
+        "fixed_in":  "8f0a837",
+        "status":  "fixed"
     },
     {
         "id":  "F-53",
@@ -45,8 +45,8 @@
         "reproduced":  "vitest tests/unit/patterns.test.js -t F-53, run twice: preconditions pass (control without the obstacle needed = tiles; exactly 1 split tile, 2 pieces, summed length ≤ 1285, reused 0), then patterns.test.js:215 fails: expected { needed: 65 } to deeply equal { needed: 64 }. My own script (floorplanner-audit/artifacts/verify-V2/measure.mjs, run twice with identical output in run1.txt/run2.txt) reproduces every pair in the record for the pillar template (straight 0° 95/94, 45° 120/118, herringbone 45° 293/290, 135° 288/284, chevron 0° cut 45° 300/296, cut 60° 305/299, basket 45° 473/470, herringbone 90° mirror 283/283). Over-count with the audit settings (gap 10) and with the app\u0027s newProject settings (gap 12, minCut 300, minWidth 50, minJoint 300): pillar 0–6 planks (max 2.0%, chevron 0° cut 60°; straight 1–2, herringbone 0–4, chevron 1–6, basket 0–3). Attic: 3–15 planks (max 3.5%, straight 45° 264 vs 255; chevron 90° cut 60° 685 vs 670 = 15 planks, 2.2%; herringbone 3–12; basket 4–9). The waste % is overstated by up to 2.6 points (attic straight 45°: 27.53% vs 24.97%). The defect is wider than the title says. With the pillar removed, the attic still over-counts by 1–9 planks, because the room\u0027s own notches (the stair partition and the step by the bathroom) also split tiles. The same fix covers that case. The default project (pillar, herringbone 90° mirror, gap 12) has no split tile, so it shows 283 = 283. Every split tile had 2 pieces, so the error was exactly +1 per split tile. The only split tile at a row end in a reusing layout (attic straight 90° waste, row 15 tail) is not part of a reuse: tail 1159 + next head 632.5 \u003e 1285.",
         "root_cause_group":  "count per piece instead of per plank (geometry.js:130 + :418)",
         "duplicate_of":  null,
-        "status":  "fixed",
-        "fixed_in":  "4f6cd61"
+        "fixed_in":  "4f6cd61",
+        "status":  "fixed"
     },
     {
         "id":  "F-75",
@@ -72,8 +72,8 @@
         "reproduced":  "Proof run 2x (PW_PORT=4205, PW_TAG=V5, desktop-1440x900, -g F-75): fails both times at tests/e2e-pw/persistence.spec.js:180, \u0027the width saved from tab 1 is still there\u0027, expected 150, received 126. The precondition (tab 2 shows length 700), the tab-1 save (width 150) and the positive control (gap 10) all passed. An independent scratch spec (since deleted), also run 2x, read: tab2 width before its edit \u0027126\u0027; record after tab 2 {width:126, gap:10, length:700}; 1 record in the library; no dialogs in either tab; the only status text was \u0027zapisano\u0027; tab 1 still showed width 150 and \u0027zapisano\u0027 after being brought to the front; after reloading, tab 1 showed width 126, gap 10. So tab 1\u0027s edit is gone while its UI says it is saved.",
         "root_cause_group":  "no cross-tab coordination: blind last-writer-wins put of the whole in-memory project",
         "duplicate_of":  null,
-        "status":  "fixed",
-        "fixed_in":  "55f81b9"
+        "fixed_in":  "55f81b9",
+        "status":  "fixed"
     },
     {
         "id":  "F-14",
@@ -98,8 +98,8 @@
         "reproduced":  "Playwright desktop-1440x900, PW_PORT=4201, PW_TAG=V1, --repeat-each=2: both runs fail at security-s1.spec.js:172. Expected substring \u0027przeszkody 2,25 \u0027, received \u0027Ściany 18,90 + przeszkody 3,60 − drzwi 0,00 = 22,50 mb / Do kupienia: 11 szt. po 2,40 m / Narożniki wewnętrzne: 4, zewnętrzne: 8, zaślepki: 0\u0027. Hand calculation: walls 2*(5600+3850) = 18900, union 2*(675+450) = 2250, total 21150, ceil(21150*1.1/2400 = 9.69) = 10 pcs and 4 outer corners, against 11 pcs and 8 outer shown. Vitest s1-import.test.js -t F-14, 2 runs: control around=1800 passes, outside 500x500 at (7000,0) gives around 2000 (expected 0), overlapping pair gives around 3600 (expected 2250).",
         "root_cause_group":  "costs.js skirtingBoards measures raw input rings instead of the floor outline",
         "duplicate_of":  "F-52",
-        "status":  "fixed",
-        "fixed_in":  "8f0a837"
+        "fixed_in":  "8f0a837",
+        "status":  "fixed"
     },
     {
         "id":  "F-21",
@@ -125,7 +125,7 @@
         "reproduced":  "3 runs (desktop-1440x900 twice, laptop-1366x768 once), PW_PORT=4203, PW_TAG=V3, PW_SKIP_BUILD=1. The test fails at tests/e2e-pw/security-s2.spec.js:52 every time, after its preconditions pass (preview bar visible, name \u0027Projekt Ani\u0027, saveState \u0027podgląd\u0027, no dialogs). Actual: [\u0027Mój pokój\u0027,\u0027Projekt Ani\u0027,\u0027Projekt Ani\u0027]. Expected: [\u0027Mój pokój\u0027]. The control test \u0027a preview link asks nothing and leaves the recipient\u0027s own saved project untouched\u0027 passed. My own scratch spec used a hand-built deflate link (not createShareLink) and opened it once with no edit. The library then held [\u0027Własny\u0027,\u0027Cudzy\u0027] with no dialog while the status said \u0027podgląd\u0027, and \u0027Cudzy\u0027 appeared in the Projekty list. The dist bundle\u0027s openSharedLink and loadProject match HEAD. The working-tree diff in src/app.js only touches the rulers code.",
         "root_cause_group":  "preview-link-saves-via-loadProject-create",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-31",
@@ -151,7 +151,7 @@
         "reproduced":  "Playwright proof run 2x on desktop-1440x900 (PW_PORT=4207, PW_TAG=V7), failing on security-s3.spec.js:229, the defect\u0027s assertion: expected {root:\u0027svg\u0027, error:null}, got {root:\u0027html\u0027, error:\u0027error on line 3 at column 13: PCDATA invalid Char value 11\u0027}. The positive control (default project SVG parses) and the precondition (field value \u0027Salon\\u000bKuchnia\u0027, file contains \u0027\u003ctitle\u003eSalon\\u000bKuchnia – rzut\u0027) passed. The Vitest proof run 2x fails at s3-outputs.test.js:49: expected [], received U+0001, U+000B, U+000C, U+001F and U+FFFF for the five names. Scratch spec (floorplanner-audit/artifacts/verify-V7/verify-V7.spec.js), run on desktop-1440x900 and laptop-1366x768: writing \u0027Salon\\u000bKuchnia\u0027 to the system clipboard and pressing Ctrl+A, Ctrl+V in #projectName keeps U+000B, and the SVG fails to parse with the same error. A JSON import and an edit share link do the same. A view-link preview offers #downloadSvg and the file contains U+000B. Control: a pasted LF becomes a space.",
         "root_cause_group":  "unsanitised project name (no control-character filtering in escapeXml / validateProject / name input)",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-41",
@@ -177,8 +177,8 @@
         "reproduced":  "",
         "root_cause_group":  "",
         "duplicate_of":  "F-75",
-        "status":  "fixed",
-        "fixed_in":  "55f81b9"
+        "fixed_in":  "55f81b9",
+        "status":  "fixed"
     },
     {
         "id":  "F-44",
@@ -203,7 +203,7 @@
         "reproduced":  "2 runs: tests/e2e-pw/security-s4.spec.js:400 savedProjects names expected [\u0027Projekt z dawnej wersji\u0027], received []. The precondition at :397 (the legacy key still holds 1 project) passed, and the control migration test passed. Own check, 2 runs: after the blocked start the legacy key still held [\u0027Stary V13\u0027], the library was [], and the projects dialog said \u0027Nie ma jeszcze zapisanych projektów.\u0027 After deleting the \u0027migrated\u0027 setting, the next start migrated \u0027Stary V13\u0027 into the library, which shows the data is recoverable.",
         "root_cause_group":  "localStorage failure modes handled asymmetrically (read vs write)",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-45",
@@ -227,7 +227,7 @@
         "reproduced":  "2 runs: tests/e2e-pw/security-s4.spec.js:452 expected dialog type \u0027beforeunload\u0027, received undefined. Preconditions passed: \u0027niezapisano\u0027 shown, and the library still held only \u0027Bazowy\u0027. Own positive control on the app page with an injected handler: a \u0027beforeunload\u0027 dialog appeared, passing 2 of 2 runs.",
         "root_cause_group":  "no unload guard for unsaved state",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-71",
@@ -253,7 +253,7 @@
         "reproduced":  "2 runs, desktop-1440x900, PW_PORT=4204, PW_TAG=V4. Fails at tests/e2e-pw/flows.spec.js:260 \u0027one Ctrl+Z restores 630, and it is the only step\u0027: actual [\u0027180\u0027,\u002718\u0027,\u00271\u0027,\u0027630\u0027], expected [\u0027630\u0027]. The precondition assertions (value 1800, summary changed, focus on body) and the control \u0027the history does reach the old value\u0027 (last value 630) passed both times.",
         "root_cause_group":  "per-keystroke recordEdit without group",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-72",
@@ -277,7 +277,7 @@
         "reproduced":  "2 runs. Fails at tests/e2e-pw/flows.spec.js:291 \u0027the obstacle and the old name can still be undone\u0027: actual {undos: 60, name: \u0027Mies\u0027, roomInfo: \u00276 narożników · przeszkody: 2\u0027}, expected {undos: 2, name: \u0027Pokój\u0027, roomInfo: \u00276 narożników · przeszkody: 1\u0027}. The preconditions (obstacle added, roomInfo \u0027przeszkody: 2\u0027, name of 74 characters within maxlength 80, more than 60 non-space characters) and the controls (undos \u003e 0, typed name gone) passed.",
         "root_cause_group":  "per-keystroke recordEdit without group",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-12",
@@ -304,7 +304,7 @@
         "reproduced":  "Playwright desktop-1440x900, PW_PORT 4208, 2 runs (security-s1.spec.js:140): \u0027Fuga 50\u0027 row \u0027193 szt. / 15,3 m²\u0027, expected \u0027283 szt. / 22,5 m²\u0027. In both runs the control row \u0027Bez fugi\u0027 equaled the current layout. Vitest, 2 runs: s1-import.test.js:135 needed 193, expected 283; s1-import.test.js:148 with grout \u00275\u0027 gave { needed: 0, message: undefined }, expected { needed: 283, message: undefined }. Reachability check (scratch spec tests/e2e-pw/verify-V8.spec.js, run 2 times, then deleted): I set tiles with grout 4 and saved a variant. I switched to panels and saved a variant. I loaded the tiles variant with \u0027Wczytaj\u0027, switched to panels and saved again. Every panels variant was stored with grout 0, and every panels row showed 283 szt. like the current layout. The panels project.settings had no grout key.",
         "root_cause_group":  "settings copied by spread at import (project.js:193-195, planning.js:56)",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "wontfix"
     },
     {
         "id":  "F-15",
@@ -330,7 +330,7 @@
         "reproduced":  "desktop-1440x900 run twice, laptop-1366x768 once, same result every time. (a) security-s1.spec.js:64, open() throws SecurityError: the precondition \u0027#projectError\u0027 = \u0027Nie można odczytać zapisu lokalnego. Nadal możesz importować pliki JSON.\u0027 passed and the single-project control passed. Then expect(...).not.toBe(wrongFile) failed: actual \u0027Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.\u0027, expected any other text. (b) security-s1.spec.js:84, put() followed by transaction.abort(): the record count was unchanged (the precondition passed), and the same assertion failed with the same actual text.",
         "root_cause_group":  "import-handler-catch-discards-error (app.js:1959-1962)",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-16",
@@ -353,7 +353,7 @@
         "reproduced":  "desktop-1440x900 run twice, laptop-1366x768 once, same result every time. The control at 20,971,520 bytes passed: toast \u0027Projekt wczytany do bieżącej biblioteki.\u0027 and name \u0027Duży\u0027. Then security-s1.spec.js:117 expect(...).toContain(\u0027za duży\u0027) failed: received \u0027Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.\u0027, expected a substring \u0027za duży\u0027.",
         "root_cause_group":  "import-handler-catch-discards-error (app.js:1959-1962)",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-22",
@@ -378,7 +378,7 @@
         "reproduced":  "3 runs (desktop twice, laptop once). The positive control passed: a plain visit after seeding showed \u0027Mój pokój\u0027, and the preview showed \u0027Projekt Ani\u0027. The test fails at tests/e2e-pw/security-s2.spec.js:65: Expected \u0027Mój pokój\u0027, Received \u0027Projekt Ani\u0027. In my scratch spec, settings.active held the shared project\u0027s id (\u0027Cudzy\u0027) after one preview with no edit, where before it held the recipient\u0027s id. A later edit link that the user declined also fell back to lastProject and opened the shared project.",
         "root_cause_group":  "preview-link-saves-via-loadProject-create",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-25",
@@ -426,7 +426,7 @@
         "reproduced":  "2 of 2 runs on desktop-1440x900, port 4211: security-s3.spec.js:264 expect(footer.str).toBe(...) failed, Expected \u0027Pokój Zosi 🦄 客厅 · instrukcja montażu\u0027, Received \u0027Pokój Zosi      · instrukcja montażu\u0027. The control assertion at line 258 passed. Independent fontkit check (artifacts/verify-V11/check.mjs): Roboto-Regular and Roboto-Bold have no glyph for U+1F984, U+5BA2, U+5385, U+1F6CB, U+05E9 or U+0627, nor for common emoji (U+1F3E0, U+1F6CF, U+2764, U+2705, U+2B50, U+FE0F) or BMP symbols such as → (U+2192), ✓ (U+2713), ★ (U+2605) and ⌀ (U+2300). All Polish letters ąćęłńóśźż/ĄĆĘŁŃÓŚŹŻ and the Polish typography „ ” – — … ° ² × · are covered, as are Cyrillic and Ukrainian.",
         "root_cause_group":  "pdf-name-glyph-coverage (Roboto only, no fallback font)",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "wontfix"
     },
     {
         "id":  "F-42",
@@ -453,7 +453,7 @@
         "reproduced":  "desktop-1440x900 run twice, laptop-1366x768 once, same result every time. Both soft assertions failed. At security-s4.spec.js:217 (\u0027quota full\u0027) and at :218 (\u0027IndexedDB unavailable\u0027), expect(...).not.toBe(wrongFile) received \u0027Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.\u0027 All preconditions passed: the backup type, the control import, hits \u003e 0, and the \u0027Nie można odczytać zapisu lokalnego...\u0027 text in the tab without IndexedDB.",
         "root_cause_group":  "import-handler-catch-discards-error (app.js:1959-1962)",
         "duplicate_of":  "F-15",
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-43",
@@ -502,7 +502,7 @@
         "reproduced":  "Proofs, 2 runs each. optimizer.test.js: mirrored.best = 3x {283, 15.49%, 33 issues} at (-8,-8), expected 3x {279, 14.28%, 29} (the plain mirror-image run picks (-370,260)). patterns.test.js: shift by b gives 297 / 19.30 vs reference 299 / 19.84. Own check (artifacts/verify-V12/f54.mjs, default project gap 12): shift by applied b changes the layout at (0,0) (warnings 37-\u003e39), at (137,59) (286-\u003e284 planks) and at (-8,-8) (33-\u003e34). The applied a and the mirrored a/b keep the layout, and with the mirror off, b keeps it. planLayout at (370,260) gives 279 planks / 14.28% / 29 problem pieces, against the optimizer pick (-8,-8) with 283 / 15.49% / 33 and the current layout with 283 / 15.49% / 37. A brute force over the true cell also reaches 279 planks. f54-grid.mjs: the 5x5 grid as applied gives 5 distinct layouts, and with x mirrored it gives 25.",
         "root_cause_group":  "optimizer lattice not mirrored",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-56",
@@ -527,7 +527,7 @@
         "reproduced":  "Proof, 2 runs: expected 18495 / 22085 to be less than 3000. The plain 50x50 m rectangle takes 189 / 166 ms, the 20x15 m office 2829 / 2740 ms. Own check (artifacts/verify-V12/f56.mjs): import-limit plan 13578 ms, 10346 planks, 1273 vertices. Typical rooms are fast: the default project 12 ms, the attic template 42 ms, an L-shaped 12x8 m room with 2 pillars 33 ms (straight) and 76 ms (herringbone), an open plan of 14x9 m with 4 pillars 135 ms. The slow cases are only a 30x20 m hall with 10 pillars in herringbone (1607 ms) and the 20x15 m office with 63 corners and 20 pillars (2046 ms).",
         "root_cause_group":  "per-plank clipping against the whole surface",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-57",
@@ -551,7 +551,7 @@
         "reproduced":  "Vitest, 2 runs (geometry.edge.test.js:271): \u0027fuga 4\u0027 table [95, 20.84, 4], expected plan [95, 19, 3]. Logged results, identical in both runs: \u0027bez fugi\u0027 [95,19,3] vs [95,19,3] (control); \u0027fuga 300\u0027 [56,17,7] vs [283,15.49,37]; \u0027fuga tekst\u0027 [0,0,0] vs [283,15.49,37]. All four variants passed validateProject.",
         "root_cause_group":  "settings copied by spread at import (project.js:193-195, planning.js:56)",
         "duplicate_of":  "F-12",
-        "status":  "open"
+        "status":  "wontfix"
     },
     {
         "id":  "F-73",
@@ -574,7 +574,7 @@
         "reproduced":  "2 runs. Fails at tests/e2e-pw/flows.spec.js:315 \u0027the obstacle outside the field stays\u0027: roomInfo actual \u00276 narożników · przeszkody: 1\u0027, expected \u00276 narożników · przeszkody: 2\u0027. The positive control passed: on the page, Ctrl+Z gave \u0027przeszkody: 1\u0027 and Ctrl+Y gave \u0027przeszkody: 2\u0027 again. activeElement.dataset.key was \u0027length\u0027, and the field still showed 630.",
         "root_cause_group":  "global Ctrl+Z handler ignores focused editable field",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-74",
@@ -742,7 +742,7 @@
         "reproduced":  "a11y.spec.js, desktop-1440x900 and tablet-768x1024, 2 runs: main page dark -\u003e \u0027color-contrast (serious) x4: #save\u0027 (+ label mismatch from F-106), expected []; dialogs dark: #import, #downloadInstallation, button[value=\"draw\"] (planning, furniture), #applyGeometry, #guideNext x1 each; variants #variantForm \u003e .primary on desktop only (tablet passes). Light-theme scans pass. Own check (computed styles, 3 viewports): #save/#optimize/#openInstallation/#copyShopping rgb(255,255,255) on rgb(59,130,246), 14px/600, ratio 3.678, expected \u003e= 4.5.",
         "root_cause_group":  "dark --blue too light (style.css:59)",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-106",
@@ -764,7 +764,7 @@
         "reproduced":  "a11y.spec.js, 2 runs: main light desktop \u0027label-content-name-mismatch (serious) x2: .active\u0027 (inspect + edit), tablet x1 (.active only; own check shows the .tool-label of pan/move/measure/edit is display:none on tablet, only \u0027Wybierz\u0027 is shown); same in dark. Expected []. Own check: toHaveAccessibleName(\u0027Wskaż panel\u0027) and (\u0027Przesuń wierzchołek obrysu\u0027) pass.",
         "root_cause_group":  "tool aria-label differs from visible label (index.html:56,60)",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-11",
@@ -860,7 +860,7 @@
         "reproduced":  "Run twice on desktop-1440x900 (Edge, dist from 360519f). The proof fails at tests/e2e-pw/security-s2.spec.js:97: expected the prompt not to match /[\\r\\n]/. Actual prompt: \u0027Ten link zawiera projekt „Salon”.\\n\\nTwoje projekty zostaną zachowane. Kliknij OK, aby kontynuować.\\n\\n„Salon”. Wczytać go jako nową kopię w Twojej bibliotece?\u0027. Preconditions passed: one dialog, and it contains the injected sentence.",
         "root_cause_group":  "unsanitised-name-in-native-dialog",
         "duplicate_of":  "F-34",
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-33",
@@ -907,7 +907,7 @@
         "reproduced":  "Run twice on desktop-1440x900. The proof fails at tests/e2e-pw/security-s3.spec.js:210: expected no match for /[\\n\\r\\u202a-\\u202e\\u2066-\\u2069]/. Actual prompt: \u0027Ten link zawiera projekt „Salon”.\\n\\nLink sprawdzony przez Planer podłogi. Kliknij OK.\\n\\u202e”. Wczytać go jako nową kopię w Twojej bibliotece?\u0027. Preconditions passed: validateProject returned the name unchanged, and there was one dialog containing the app\u0027s own question.",
         "root_cause_group":  "unsanitised-name-in-native-dialog",
         "duplicate_of":  null,
-        "status":  "open"
+        "status":  "fixed"
     },
     {
         "id":  "F-51",
