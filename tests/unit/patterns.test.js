@@ -176,7 +176,8 @@ describe('B4 economical rows (stagger waste)', () => {
             && head.length + tail.length <= settings.length + 1e-6) possible++;
         }
         expect(layout.reused, `${name} ${x},${y}`).toBeLessThanOrEqual(possible);
-        expect(layout.needed + layout.reused, `${name} ${x},${y}`).toBe(layout.pieces.length);
+        // Every plank is either bought or cut from a reused offcut (F-53: a plank split into two pieces is one plank).
+        expect(layout.needed + layout.reused, `${name} ${x},${y}`).toBe(new Set(layout.pieces.map(piece => piece.tile)).size);
         total += layout.reused;
       }
     }

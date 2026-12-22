@@ -257,7 +257,10 @@ function straightLayout(surface, box, settings, origin, fixedRows) {
       phases.set(index, mod(start - origin[0], length));
       const tail = previous.at(-1), head = current[0];
       const shift = mod(start - previousStart, length);
-      if (rectangularEnd(tail, 'left', width, length) && rectangularEnd(head, 'right', width, length)
+      // A reuse saves a plank only when the head is the only piece of its plank (and the tail of its own):
+      // otherwise the plank is still needed for its other piece.
+      const alone = piece => piece && [previous, current].every(row => row.filter(other => other.tile === piece.tile).length <= 1);
+      if (alone(tail) && alone(head) && rectangularEnd(tail, 'left', width, length) && rectangularEnd(head, 'right', width, length)
           && Math.min(shift, length - shift) >= minJoint - epsilon
           && head.length >= minCut - epsilon && head.length + tail.length <= length + epsilon) reused++;
     }
@@ -415,7 +418,10 @@ export function planLayout(surface, settings, anchor = [0, 0]) {
         : herringboneLayout(coordinates, box, modules, origin);
   if (!result) return { ...empty, message: 'Zbyt dużo elementów do wyświetlenia. Zwiększ ich rozmiar lub zmniejsz rzut.' };
   const { pieces, reused } = result;
-  const needed = pieces.length - reused;
+  // One plank (tile) can give several pieces when an obstacle or a notch splits it: count planks, not pieces.
+  // All pieces of one plank share its tile object (piecesInTile / piecesInSlantedTile create it once).
+  const planks = new Set(pieces.map(piece => piece.tile)).size;
+  const needed = planks - reused;
   const material = needed * length * width;
   const used = pieces.reduce((sum, piece) => sum + piece.area, 0);
   return {
