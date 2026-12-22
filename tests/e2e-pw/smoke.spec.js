@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.js';
 
 // Checks the Playwright setup: the built app opens in the installed browser without errors and draws the plan.
-test('the app opens without errors and draws the plan', async ({ page }) => {
+test('Start: the app opens without errors and draws the plan', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(String(error)));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });

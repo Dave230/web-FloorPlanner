@@ -117,7 +117,7 @@ const downloadText = async file => readFile(await file.path(), 'utf8');
 // --- Lead 1: autosave failure -------------------------------------------------------------------------------------------
 
 for (const mode of ['abort', 'throw']) {
-  test(`a failing autosave (${mode === 'abort' ? 'quota at commit' : 'put throws'}) keeps "niezapisano", warns, and recovers`, async ({ page }) => {
+  test(`Storage failures: a failed autosave (${mode === 'abort' ? 'disk full' : 'write error'}) shows "niezapisano", warns and recovers`, async ({ page }) => {
     await openWithBaseline(page, 'Bazowy', [failingProjectWrites]);
     await setFailure(page, mode);
 
@@ -154,7 +154,7 @@ for (const mode of ['abort', 'throw']) {
 
 // --- Lead 2: "Zapisz projekt" with a failing write ----------------------------------------------------------------------
 
-test('"Zapisz projekt" with a failing write reports the failure and never claims the project is saved', async ({ page }) => {
+test('Storage failures: "Zapisz projekt" with a failing write says so', async ({ page }) => {
   await openWithBaseline(page, 'Bazowy', [failingProjectWrites]);
   await setFailure(page, 'abort');
   await typeInto(page, '#projectName', 'Niezapisana zmiana');
@@ -182,7 +182,7 @@ test('"Zapisz projekt" with a failing write reports the failure and never claims
 
 // --- Lead 3: backup import with a full quota ----------------------------------------------------------------------------
 
-test('[F-42] a valid backup that cannot be stored (quota full or no IndexedDB) is not reported as a wrong file', async ({ context, page }) => {
+test('Storage failures: a backup that cannot be stored is not reported as a wrong file (F-42)', async ({ context, page }) => {
   await openWithBaseline(page, 'Do kopii', [failingProjectWrites]);
   await page.click('#openProjects');
   const backup = Buffer.from(await downloadText(await download(page, '#exportLibrary')));
@@ -218,7 +218,7 @@ test('[F-42] a valid backup that cannot be stored (quota full or no IndexedDB) i
   expect.soft(noDbMessage, 'IndexedDB unavailable').not.toBe(wrongFile);
 });
 
-test('a single project JSON imported while storage is full ends as "niezapisano" with the autosave warning', async ({ page }) => {
+test('Storage failures: a project imported on a full disk shows "niezapisano" and a warning', async ({ page }) => {
   await openWithBaseline(page, 'Bazowy', [failingProjectWrites]);
   const projectFile = await downloadText(await download(page, '#export'));
   await setFailure(page, 'abort');
@@ -235,7 +235,7 @@ test('a single project JSON imported while storage is full ends as "niezapisano"
 
 // --- Lead 4: IndexedDB unavailable at startup ---------------------------------------------------------------------------
 
-test('without IndexedDB the app still draws, calculates and exports JSON, and an edit stays "niezapisano"', async ({ page }, testInfo) => {
+test('Storage failures: without IndexedDB the app still works and shows "niezapisano"', async ({ page }, testInfo) => {
   const touch = Boolean(testInfo.project.use.hasTouch);
   await page.addInitScript(recordToasts);
   await page.addInitScript(noIndexedDB);
@@ -281,7 +281,7 @@ test('without IndexedDB the app still draws, calculates and exports JSON, and an
 
 // --- Lead 5: localStorage failures --------------------------------------------------------------------------------------
 
-test('with localStorage writes failing, theme, cards and presets still work and nothing throws', async ({ page }) => {
+test('Storage failures: theme, cards and sizes work when localStorage cannot be written', async ({ page }) => {
   await page.addInitScript(recordToasts);
   await page.addInitScript(failingLocalStorageWrites);
   await openApp(page);
@@ -310,7 +310,7 @@ test('with localStorage writes failing, theme, cards and presets still work and 
   expect(page.errors).toEqual([]);
 });
 
-test('with localStorage blocked entirely the app starts, renders and autosaves without errors', async ({ page }) => {
+test('Storage failures: the app starts and saves with localStorage blocked', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(String(error)));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -326,7 +326,7 @@ test('with localStorage blocked entirely the app starts, renders and autosaves w
   expect(errors).toEqual([]);
 });
 
-test('a closed guide stays closed after a reload (control with working storage)', async ({ page }) => {
+test('Storage failures: a closed guide stays closed after a reload (reference)', async ({ page }) => {
   await openApp(page, { guide: false });
   await expect(page.locator('#guideDialog')).toHaveAttribute('open', '');
   await page.click('#guideSkip');
@@ -337,7 +337,7 @@ test('a closed guide stays closed after a reload (control with working storage)'
   expect(await page.locator('#guideDialog').evaluate(dialog => dialog.open)).toBe(false);
 });
 
-test('[F-43] when the guide-seen flag cannot be stored, the closed guide does not reopen on every reload', async ({ page }) => {
+test('Storage failures: the guide does not reopen on every start when localStorage is full (F-43)', async ({ page }) => {
   await page.addInitScript(failingLocalStorageWrites);
   await openApp(page, { guide: false });
   // Precondition: first start shows the guide, and closing it tried (and failed) to store the flag.
@@ -371,7 +371,7 @@ async function prepareLegacyProject(page) {
   return record.name;
 }
 
-test('a legacy localStorage project is migrated into the library (control)', async ({ context, page }) => {
+test('Storage failures: projects of the old version move into the library (reference)', async ({ context, page }) => {
   const name = await prepareLegacyProject(page);
   const next = await context.newPage();
   await openApp(next);
@@ -380,7 +380,7 @@ test('a legacy localStorage project is migrated into the library (control)', asy
   await expect(next.locator('#projectName')).toHaveValue(name);
 });
 
-test('[F-44] a legacy project is still migrated after one start with localStorage blocked', async ({ context, page }) => {
+test('Storage failures: old-version projects still move in after one start with localStorage blocked (F-44)', async ({ context, page }) => {
   const name = await prepareLegacyProject(page);
 
   // One start while localStorage is blocked (IndexedDB works).
@@ -405,7 +405,7 @@ test('[F-44] a legacy project is still migrated after one start with localStorag
 
 // --- Lead 6: two tabs ---------------------------------------------------------------------------------------------------
 
-test('[F-41] an edit in a second tab does not silently discard work saved in the first tab', async ({ context, page }) => {
+test('Two tabs: an edit in the second tab does not discard work saved in the first (F-41)', async ({ context, page }) => {
   await openWithBaseline(page, 'Wspólny projekt');
   const tabB = await context.newPage();
   await tabB.addInitScript(recordToasts);
@@ -431,7 +431,7 @@ test('[F-41] an edit in a second tab does not silently discard work saved in the
 
 // --- Leaving the page with unsaved work ---------------------------------------------------------------------------------
 
-test('[F-45] closing the tab after a failed autosave asks before the unsaved work is lost', async ({ context, page }) => {
+test('Storage failures: closing the tab after a failed save asks first (F-45)', async ({ context, page }) => {
   // Harness control: the same close does report a page that guards against leaving.
   const control = await context.newPage();
   await control.setContent('<button>x</button>');

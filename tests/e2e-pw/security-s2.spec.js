@@ -35,8 +35,8 @@ async function openLink(page, hash) {
 
 const projectName = page => page.locator('#projectName').inputValue();
 
-test.describe('S2 share links in the app', () => {
-  test('[F-21] a preview link does not add the project to the recipient\'s library until they edit', async ({ page }) => {
+test.describe('Share links', () => {
+  test('a preview link does not save the project until the recipient edits it (F-21)', async ({ page }) => {
     await seedOwnProject(page);
     const hash = await shareHash(sharedProject(), true);
     // The recipient opens the same preview link twice and only looks.
@@ -52,7 +52,7 @@ test.describe('S2 share links in the app', () => {
     expect(await names(page)).toEqual(['Mój pokój']);
   });
 
-  test('[F-22] after only looking at a preview, the next visit opens the recipient\'s own project', async ({ page }) => {
+  test('after a preview, the next visit opens the recipient\'s own project (F-22)', async ({ page }) => {
     await seedOwnProject(page);
     // Positive control: a plain new visit reopens the recipient's own project.
     await openLink(page, '');
@@ -65,7 +65,7 @@ test.describe('S2 share links in the app', () => {
     expect(await projectName(page)).toBe('Mój pokój');
   });
 
-  test('a preview link asks nothing and leaves the recipient\'s own saved project untouched', async ({ page }) => {
+  test('a preview link asks nothing and leaves the recipient\'s projects alone', async ({ page }) => {
     await seedOwnProject(page);
     const [own] = await savedProjects(page);
     await openLink(page, await shareHash(sharedProject(), true));
@@ -75,7 +75,7 @@ test.describe('S2 share links in the app', () => {
     expect(after).toEqual(own);
   });
 
-  test('an edit link asks first, then adds a copy and keeps the recipient\'s own project', async ({ page }) => {
+  test('an edit link asks first, then adds a copy', async ({ page }) => {
     await seedOwnProject(page);
     await openLink(page, await shareHash(sharedProject()));
     expect(page.dialogs).toHaveLength(1);
@@ -84,7 +84,7 @@ test.describe('S2 share links in the app', () => {
     expect(await names(page)).toEqual(['Mój pokój', 'Projekt Ani']);
   });
 
-  test('[F-24] the question for an edit link shows the shared project\'s name on one line', async ({ page }) => {
+  test('the edit-link question shows the project name on one line (F-24)', async ({ page }) => {
     // 79 characters, accepted by validateProject (names up to 80). The line breaks let the sender write their own
     // lines into the browser's question; the name field itself is one line and cannot hold them.
     const name = 'Salon”.\n\nTwoje projekty zostaną zachowane. Kliknij OK, aby kontynuować.\n\n„Salon';
@@ -98,7 +98,7 @@ test.describe('S2 share links in the app', () => {
     expect(page.dialogs[0]).not.toMatch(/[\r\n]/);
   });
 
-  test('[F-25] a share link opened in a tab where the app already runs is not ignored', async ({ page }) => {
+  test('a link pasted into an open app tab is not ignored (F-25)', async ({ page }) => {
     await seedOwnProject(page);
     const hash = await shareHash(sharedProject());
     await page.evaluate(() => { window.__sameDocument = true; });
@@ -113,7 +113,7 @@ test.describe('S2 share links in the app', () => {
   });
 });
 
-test.describe('S2 broken share links fail safely', () => {
+test.describe('Share links: broken links', () => {
   const valid = JSON.stringify(validateProject(sharedProject()));
   const cases = [
     ['characters outside base64url', '#p=1.abc$def'],
@@ -126,7 +126,7 @@ test.describe('S2 broken share links fail safely', () => {
     ['a broken preview link', '#p=1.abc$def&view=1']
   ];
   for (const [label, hash] of cases) {
-    test(label + ': a message, the own project opens, the library is unchanged', async ({ page }) => {
+    test(label + ': a message, own project opens, nothing saved', async ({ page }) => {
       await seedOwnProject(page);
       await openLink(page, hash);
       await expect(page.locator('#toast')).toHaveText(/Nie można wczytać projektu z linku/);

@@ -62,10 +62,10 @@ const scanIds = {
   'dialog-guide-light': ['F-107'], 'dialog-guide-dark': ['F-105', 'F-107'],
   ...Object.fromEntries(['projects', 'variants', 'installation', 'planning', 'furniture', 'geometry'].map(name => [`dialog-${name}-dark`, ['F-105']]))
 };
-const ids = key => (scanIds[key] ?? []).map(id => `[${id}]`).join('') + (scanIds[key] ? ' ' : '');
+const ids = key => scanIds[key] ? ' (' + scanIds[key].join(', ') + ')' : '';
 
 for (const theme of ['light', 'dark']) {
-  test(`${ids('main-' + theme)}axe: main page in the ${theme} theme has no serious or critical WCAG A/AA violations`, async ({ page }, testInfo) => {
+  test(`Accessibility: the main page has no serious WCAG problems in the ${theme} theme${ids('main-' + theme)}`, async ({ page }, testInfo) => {
     await open(page, theme);
     const violations = await scan(page, testInfo, 'main-' + theme);
     expect(blocking(violations)).toEqual([]);
@@ -75,7 +75,7 @@ for (const theme of ['light', 'dark']) {
 // Every dialog in both themes; the scan covers only the open dialog, so the page behind it is not counted twice.
 for (const theme of ['light', 'dark']) {
   for (const entry of dialogs) {
-    test(`${ids(`dialog-${entry.name}-${theme}`)}axe: the ${entry.name} dialog in the ${theme} theme has no serious or critical WCAG A/AA violations`, async ({ page }, testInfo) => {
+    test(`Accessibility: the ${entry.name} dialog has no serious WCAG problems in the ${theme} theme${ids(`dialog-${entry.name}-${theme}`)}`, async ({ page }, testInfo) => {
       await open(page, theme);
       await openDialog(page, entry);
       const violations = await scan(page, testInfo, `dialog-${entry.name}-${theme}`, entry.dialog);
@@ -86,7 +86,7 @@ for (const theme of ['light', 'dark']) {
 
 // axe reports #guideStage as a scrollable region without focusable content. Current Chromium makes such a scroller a
 // Tab stop by itself (keyboard-focusable scrollers), so this checks what the keyboard can actually do in this browser.
-test('the guide text that scrolls can be reached and scrolled with the keyboard', async ({ page }, testInfo) => {
+test('Keyboard: the scrolling guide text can be reached and scrolled', async ({ page }, testInfo) => {
   await open(page);
   await openDialog(page, dialogs.find(entry => entry.name === 'guide'));
   const stage = page.locator('#guideStage');
@@ -105,7 +105,7 @@ test('the guide text that scrolls can be reached and scrolled with the keyboard'
   await expect.poll(() => stage.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
 });
 
-test('icon-only buttons have a non-empty accessible name', async ({ page }) => {
+test('Accessibility: every icon-only button has a name for screen readers', async ({ page }) => {
   await open(page);
   const named = async selector => {
     const buttons = page.locator(selector);
@@ -167,7 +167,7 @@ async function tabStops(page, count) {
   return stops;
 }
 
-test('Tab from the top reaches the main controls in document order, and every stop shows a focus indicator', async ({ page }, testInfo) => {
+test('Keyboard: Tab goes through the main controls in order and always shows the focus', async ({ page }, testInfo) => {
   await open(page);
   const stops = await tabStops(page, 45);
   console.log(`[${testInfo.project.name}] tab stops ${JSON.stringify(stops.map(stop => stop.name + (stop.indicator ? '' : ' (no ring)')))}`);
@@ -181,7 +181,7 @@ test('Tab from the top reaches the main controls in document order, and every st
   expect(stops.filter(stop => !stop.visible || !stop.indicator).map(stop => stop.name), 'stops without a visible focus indicator').toEqual([]);
 });
 
-test('Enter and Space activate a focused button', async ({ page }) => {
+test('Keyboard: Enter and Space press the focused button', async ({ page }) => {
   await open(page);
   await page.locator('#theme').focus();
   await page.keyboard.press('Enter');
@@ -194,7 +194,7 @@ test('Enter and Space activate a focused button', async ({ page }) => {
 });
 
 for (const entry of dialogs) {
-  test(`Escape closes the ${entry.name} dialog and focus returns to ${entry.opener}`, async ({ page }) => {
+  test(`Keyboard: Escape closes the ${entry.name} dialog and returns focus to its button`, async ({ page }) => {
     await open(page);
     await page.locator(entry.opener).focus();
     await page.keyboard.press('Enter');
@@ -208,7 +208,7 @@ for (const entry of dialogs) {
   });
 }
 
-test('Escape leaves the full-screen plan and keeps focus on its button', async ({ page }) => {
+test('Keyboard: Escape leaves the full-screen plan', async ({ page }) => {
   await open(page);
   await page.locator('#toggleWorkspace').focus();
   await page.keyboard.press('Enter');
@@ -218,7 +218,7 @@ test('Escape leaves the full-screen plan and keeps focus on its button', async (
   await expect(page.locator('#toggleWorkspace')).toBeFocused();
 });
 
-test('the share menu opens with Enter and closes with Escape', async ({ page }) => {
+test('Keyboard: the share menu opens with Enter and closes with Escape', async ({ page }) => {
   await open(page);
   await page.locator('#share').focus();
   await page.keyboard.press('Enter');
@@ -232,7 +232,7 @@ test('the share menu opens with Enter and closes with Escape', async ({ page }) 
 
 // The menu items follow the button in the Tab order. Escape on an item hides the menu, and with it the focused item.
 // Expected (WAI-ARIA menu button pattern): focus goes back to the button instead of being dropped on the page.
-test('[F-108] Escape on a share menu item closes the menu and returns focus to "Udostępnij"', async ({ page }) => {
+test('Keyboard: Escape in the share menu returns focus to "Udostępnij" (F-108)', async ({ page }) => {
   await open(page);
   await page.locator('#share').focus();
   await page.keyboard.press('Enter');
@@ -245,7 +245,7 @@ test('[F-108] Escape on a share menu item closes the menu and returns focus to "
   expect(await page.evaluate(() => (document.activeElement === document.body ? 'body' : '#' + document.activeElement?.id))).toBe('#share');
 });
 
-test('the plan tools can be chosen with the keyboard, and the offset fields move the layout without a mouse', async ({ page }) => {
+test('Keyboard: the plan tools and the offset fields work without a mouse', async ({ page }) => {
   await open(page);
   const stops = await tabStops(page, 20);
   expect(stops.map(stop => stop.name)).toContain('[data-mode=move]');
@@ -269,7 +269,7 @@ test('the plan tools can be chosen with the keyboard, and the offset fields move
 
 // The plan itself (svg#plan) is not a Tab stop, so the move, measure and edit tools only work with a pointer. The offset
 // fields and the "Współrzędne" dialog cover moving the layout and editing the outline; the ruler has no keyboard path.
-test('[F-109] with the move tool active, the plan is a Tab stop and arrow keys move the layout', async ({ page }) => {
+test('Keyboard: arrow keys move the layout on the plan with the move tool (F-109)', async ({ page }) => {
   await open(page);
   await page.locator('.tool[data-mode=move]').focus();
   await page.keyboard.press('Enter');

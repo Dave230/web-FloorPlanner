@@ -46,7 +46,7 @@ const suites = [...new Set(tests.map(t => t.suite))].map(suite => {
   const ts = tests.filter(t => t.suite === suite);
   const fails = ts.filter(t => t.status === 'fail');
   return { suite, total: ts.length, pass: ts.filter(t => t.status === 'pass').length, fail: fails.length, skip: ts.filter(t => t.status === 'skip').length,
-    unexpected: fails.filter(t => !/\[F-\d+\]/.test(t.name)), notReproduced: ts.filter(t => t.status === 'pass' && /\[F-\d+\]/.test(t.name)) };
+    unexpected: fails.filter(t => !/\bF-\d+\b/.test(t.name)), notReproduced: ts.filter(t => t.status === 'pass' && /\bF-\d+\b/.test(t.name)) };
 });
 const total = suites.reduce((a, s) => ({ total: a.total + s.total, pass: a.pass + s.pass, fail: a.fail + s.fail, skip: a.skip + s.skip }), { total: 0, pass: 0, fail: 0, skip: 0 });
 const unexpected = suites.flatMap(s => s.unexpected.map(t => ({ ...t })));

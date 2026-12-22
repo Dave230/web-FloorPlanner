@@ -84,8 +84,8 @@ async function setRectangleRoom(page, w, h) {
   await page.waitForTimeout(250);
 }
 
-test.describe('P4 responsive', () => {
-  test('the page never scrolls sideways, also with every card and section open and in full screen', async ({ page }) => {
+test.describe('Screen layout', () => {
+  test('the page never scrolls sideways (all cards open, also in full screen)', async ({ page }) => {
     await openApp(page);
     let overflow = await pageOverflow(page);
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
@@ -104,7 +104,7 @@ test.describe('P4 responsive', () => {
     expect(page.errors).toEqual([]);
   });
 
-  test('no control in the side panel is cut off or sticks out of its card, for each material and pattern', async ({ page }) => {
+  test('no control in the side panel is cut off (each material and pattern)', async ({ page }) => {
     await openApp(page);
     await openEverything(page);
     const found = {};
@@ -122,7 +122,7 @@ test.describe('P4 responsive', () => {
   });
 
   for (const template of ['pillar', 'rectangle', 'l', 'attic']) {
-    test(`after "Dopasuj widok" the floating toolbars leave the room outline free (template ${template})`, async ({ page }) => {
+    test(`"Dopasuj widok": the toolbars do not cover the room (template ${template})`, async ({ page }) => {
       await openApp(page);
       if (template !== 'pillar') await page.selectOption('#template', template);
       await page.waitForTimeout(300);
@@ -141,7 +141,7 @@ test.describe('P4 responsive', () => {
     });
   }
 
-  test('[F-74] a long room (8000 × 2600 mm) after "Dopasuj widok" is not covered by the zoom buttons or the scale bar', async ({ page }) => {
+  test('"Dopasuj widok": the zoom buttons do not cover a long 8 × 2.6 m room (F-74)', async ({ page }) => {
     // "Dopasuj widok" should show the whole room clear of the floating controls drawn over the plan. A room of
     // 8 × 2.6 m (a corridor, a long living room) is an ordinary input that a user draws or types in "Współrzędne".
     await openApp(page);
@@ -169,7 +169,7 @@ test.describe('P4 responsive', () => {
     expect(covered).toEqual({ planHeight: Math.round(plan.height), zoomToolsOverFloor: null, scaleOverFloor: null });
   });
 
-  test('zoom + and − change the viewBox around the same centre, "Dopasuj widok" restores it', async ({ page }) => {
+  test('zoom + and − keep the centre, "Dopasuj widok" restores the view', async ({ page }) => {
     await openApp(page);
     await page.click('#fit');
     const fitted = await viewBox(page);
@@ -189,7 +189,7 @@ test.describe('P4 responsive', () => {
     expect(page.errors).toEqual([]);
   });
 
-  test('dragging in "Przesuń widok" moves the view and keeps the layout and the history', async ({ page }) => {
+  test('"Przesuń widok": dragging moves the view without changing the project', async ({ page }) => {
     await openApp(page);
     await page.click('#fit');
     const before = await viewBox(page);
@@ -221,7 +221,7 @@ test.describe('P4 responsive', () => {
     expect(page.errors).toEqual([]);
   });
 
-  test('a one-finger touch drag in "Przesuń widok" moves the view (tablet only)', async ({ page }, testInfo) => {
+  test('"Przesuń widok": a one-finger drag moves the view (tablet only)', async ({ page }, testInfo) => {
     test.skip(!testInfo.project.use.hasTouch, 'touch is emulated only in the tablet project');
     await openApp(page);
     await page.click('#fit');
@@ -246,7 +246,7 @@ test.describe('P4 responsive', () => {
     expect(page.errors).toEqual([]);
   });
 
-  test('the magnifier of "Instrukcja montażu" zooms with + and −, pans by dragging, and a double-click shows the whole plan', async ({ page }) => {
+  test('"Instrukcja montażu" magnifier: zoom, drag, and double-click shows the whole plan', async ({ page }) => {
     await openApp(page);
     await page.click('#openInstallation');
     await expect(page.locator('#installationDialog')).toHaveJSProperty('open', true);

@@ -32,7 +32,7 @@ async function twoTabs(page, context, answer) {
   return second;
 }
 
-test('a single tab saves its edits without any conflict question', async ({ page }) => {
+test('Two tabs: one tab alone saves its edits without any question', async ({ page }) => {
   await openApp(page);
   for (const [key, value] of [['length', 700], ['width', 150], ['gap', 10]]) {
     await typeInto(page, `[data-key=${key}]`, value);
@@ -43,7 +43,7 @@ test('a single tab saves its edits without any conflict question', async ({ page
   expect([record.settings.length, record.settings.width, record.settings.gap]).toEqual([700, 150, 10]);
 });
 
-test('a tab that missed a save from another tab asks; OK loads the newer version', async ({ page, context }) => {
+test('Two tabs: a missed save from the other tab asks; OK loads the newer version', async ({ page, context }) => {
   const second = await twoTabs(page, context, true);
   await expect.poll(() => second.evaluate(() => window.__confirms.length)).toBe(1);
   expect(await second.evaluate(() => window.__confirms[0])).toMatch(/zmieniono w innej karcie/);
@@ -54,7 +54,7 @@ test('a tab that missed a save from another tab asks; OK loads the newer version
   expect(records[0].settings.width).toBe(150);
 });
 
-test('a tab that missed a save from another tab asks; Cancel keeps its work as a copy and loses nothing', async ({ page, context }) => {
+test('Two tabs: a missed save from the other tab asks; Cancel keeps this tab\'s work as a copy', async ({ page, context }) => {
   const second = await twoTabs(page, context, false);
   await expect.poll(() => second.evaluate(() => window.__confirms.length)).toBe(1);
   await expect.poll(async () => (await savedProjects(second)).length).toBe(2);

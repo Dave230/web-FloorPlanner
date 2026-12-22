@@ -194,7 +194,7 @@ async function dragLayout(page, [x, y]) {
   await page.mouse.up();
 }
 
-test('the large test project is valid: 150 corners, 40 pillars inside the room', () => {
+test('Performance: the large test plan (150 corners, 40 pillars) is a valid project', () => {
   const project = heavyProject();
   expect(project.room).toHaveLength(150);
   expect(validRing(project.room)).toBe(true);
@@ -203,7 +203,7 @@ test('the large test project is valid: 150 corners, 40 pillars inside the room',
   expect(() => validateProject(structuredClone(project))).not.toThrow();
 });
 
-test('default project: 20 quick offset changes each reach a rendered frame within budget (control)', async ({ page }, testInfo) => {
+test('Performance: the default plan redraws quickly while the offset changes (reference)', async ({ page }, testInfo) => {
   await instrument(page);
   await openApp(page);
   expect((await shownLayout(page)).pieces).toBeGreaterThan(100);
@@ -218,7 +218,7 @@ test('default project: 20 quick offset changes each reach a rendered frame withi
   expect(metrics.max).toBeLessThanOrEqual(budget.max);
 });
 
-test('[F-102] 20 quick offset changes write the project to IndexedDB once, with the settled value', async ({ page }, testInfo) => {
+test('Performance: quick offset changes save the project once, not on every keystroke (F-102)', async ({ page }, testInfo) => {
   await instrument(page);
   await openApp(page);
   await startTracking(page);
@@ -234,7 +234,7 @@ test('[F-102] 20 quick offset changes write the project to IndexedDB once, with 
   expect(metrics.puts.projects, 'project writes for one settled offset').toBeLessThanOrEqual(1);
 });
 
-test('[F-101] large plan (150 corners, 40 pillars): 20 quick offset changes each reach a rendered frame within budget', async ({ page }, testInfo) => {
+test('Performance: a large plan redraws within 100 ms while the offset changes (F-101)', async ({ page }, testInfo) => {
   test.setTimeout(300_000);
   await instrument(page);
   await openApp(page);
@@ -252,7 +252,7 @@ test('[F-101] large plan (150 corners, 40 pillars): 20 quick offset changes each
   expect(metrics.max, 'max ms from an offset change to its rendered frame').toBeLessThanOrEqual(budget.max);
 });
 
-test('default project: dragging the layout with the move tool keeps every pointer move within budget (control)', async ({ page }, testInfo) => {
+test('Performance: dragging the layout on the default plan is smooth (reference)', async ({ page }, testInfo) => {
   await instrument(page);
   await openApp(page);
   const before = await page.inputValue('[data-key=offsetX]');
@@ -267,7 +267,7 @@ test('default project: dragging the layout with the move tool keeps every pointe
   expect(metrics.max).toBeLessThanOrEqual(budget.max);
 });
 
-test('[F-103] large plan: dragging the layout with the move tool keeps every pointer move within budget', async ({ page }, testInfo) => {
+test('Performance: dragging the layout on a large plan is smooth (F-103)', async ({ page }, testInfo) => {
   test.setTimeout(300_000);
   await instrument(page);
   await openApp(page);
@@ -287,7 +287,7 @@ test('[F-103] large plan: dragging the layout with the move tool keeps every poi
 
 // Typing "1800" over 630 renders 1, 18 and 180 on the way. In herringbone 1 and 18 are shorter than the width and stop at
 // a message; 180 is a valid board, a little over a quarter of 630, so the plan gets about three times more pieces.
-test('[F-104] large plan: typing 1800 over the length 630 blocks no keystroke for more than 500 ms', async ({ page }, testInfo) => {
+test('Performance: typing a length on a large plan never freezes the page for over 500 ms (F-104)', async ({ page }, testInfo) => {
   test.setTimeout(300_000);
   await instrument(page);
   await openApp(page);
@@ -313,7 +313,7 @@ test('[F-104] large plan: typing 1800 over the length 630 blocks no keystroke fo
 // The 1- and 2-digit steps of typing a width ("200" over 126): 2 and 20 mm boards would need more candidates than
 // planLayout allows (maxCandidates in src/geometry.js), so the guard answers with a message before any clipping.
 // The first step still removes the ~1500 pieces of the previous layout from the SVG, so it is held to the max budget.
-test('large plan: the 2 and 20 mm steps of typing a width stop at the "Zbyt dużo elementów" guard within budget', async ({ page }, testInfo) => {
+test('Performance: tiny in-between widths stop quickly at the "Zbyt dużo elementów" limit', async ({ page }, testInfo) => {
   test.setTimeout(300_000);
   await instrument(page);
   await openApp(page);

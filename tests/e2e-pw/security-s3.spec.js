@@ -161,8 +161,8 @@ async function checkEveryView(page, project) {
   return injected(page);
 }
 
-test.describe('S3 HTML sinks', () => {
-  test('payloads in the name, mark labels, variant names and preset names stay text in every view (JSON import)', async ({ page }) => {
+test.describe('Text safety (XSS)', () => {
+  test('HTML in names, labels, variants and sizes stays plain text (JSON import)', async ({ page }) => {
     const project = hostileProject();
     await openApp(page, { storage: presetStorage });
     await importProject(page, project);
@@ -174,7 +174,7 @@ test.describe('S3 HTML sinks', () => {
     expect(await injected(page)).toMatchObject({ xss: 99, images: ['x'] });
   });
 
-  test('payloads stay text when the project arrives through an edit share link', async ({ page }) => {
+  test('HTML in names stays plain text (edit link)', async ({ page }) => {
     const project = hostileProject();
     await openApp(page, { hash: await shareHash(project, false), storage: presetStorage });
     expect(page.dialogs).toHaveLength(1);
@@ -183,7 +183,7 @@ test.describe('S3 HTML sinks', () => {
     expect(page.errors).toEqual([]);
   });
 
-  test('payloads stay text in the preview opened by a view share link', async ({ page }) => {
+  test('HTML in names stays plain text (preview link)', async ({ page }) => {
     const project = hostileProject();
     await openApp(page, { hash: await shareHash(project, true) });
     await expect(page.locator('#previewBar')).toBeVisible();
@@ -196,10 +196,10 @@ test.describe('S3 HTML sinks', () => {
   });
 });
 
-test.describe('S3 native dialogs', () => {
+test.describe('Text safety: browser questions', () => {
   // The edit-link question quotes the project name (src/app.js:1836). A name can hold line breaks and bidi controls
   // (validateProject only trims the ends), so the link author can write text that looks like the app's own message.
-  test('[F-34] the share-link question shows the project name on one line, without line breaks or bidi controls', async ({ page }) => {
+  test('the share-link question shows the name on one line, without hidden direction marks (F-34)', async ({ page }) => {
     const name = 'Salon”.\n\nLink sprawdzony przez Planer podłogi. Kliknij OK.\n\u202e';
     // The link is built from the raw name, as a hand-made link would be; the app must clean it when it reads the link.
     const project = { ...validateProject(newProject()), name };
@@ -211,9 +211,9 @@ test.describe('S3 native dialogs', () => {
   });
 });
 
-test.describe('S3 SVG export', () => {
+test.describe('SVG export: project name', () => {
   // U+000B (vertical tab) is kept by a text field: only line feeds and carriage returns are stripped from its value.
-  test('[F-31] an SVG export of a project whose name contains a control character is well-formed XML', async ({ page }) => {
+  test('a name with a control character still gives a valid SVG file (F-31)', async ({ page }) => {
     await openApp(page);
     await openInstallation(page);
     const control = await download(page, '#downloadSvg');
@@ -230,7 +230,7 @@ test.describe('S3 SVG export', () => {
     expect(await parseXml(page, svg.bytes.toString('utf8'))).toMatchObject({ root: 'svg', error: null });
   });
 
-  test('an imported name with a lone surrogate gives an SVG file that parses', async ({ page }) => {
+  test('a name with a broken emoji character still gives a valid SVG file', async ({ page }) => {
     await openApp(page);
     await importProject(page, { ...newProject(), name: 'Salon \ud83d' });
     await openInstallation(page);
@@ -242,7 +242,7 @@ test.describe('S3 SVG export', () => {
   });
 });
 
-test.describe('S3 PDF export', () => {
+test.describe('PDF export: project name', () => {
   async function pdfOf(page, name, scope = 'plan') {
     await importProject(page, { ...newProject(), name });
     await openInstallation(page);
@@ -255,7 +255,7 @@ test.describe('S3 PDF export', () => {
   }
 
   // Roboto (src/fonts) has no emoji or CJK glyphs; pdf-lib then draws glyph 0 (.notdef), which pdf.js reads back as U+0000.
-  test('[F-32] a project name with an emoji or CJK characters is printed in the PDF as typed', async ({ page }) => {
+  test('emoji and Chinese characters in the name are printed (F-32)', async ({ page }) => {
     await openApp(page);
     // Positive control: a Latin and Cyrillic name (both in Roboto) is read back exactly from the footer.
     const control = await pdfOf(page, 'Pokój Zosi – Жёлтая');
@@ -269,7 +269,7 @@ test.describe('S3 PDF export', () => {
   });
 
   // Right edge of the footer: the page number is drawn right-aligned at page width - 36 pt, the name from the left margin.
-  test('[F-33] an 80-character project name stays on the page and clear of the page number in the PDF', async ({ page }) => {
+  test('an 80-character name stays on the page and clear of the page number (F-33)', async ({ page }) => {
     await openApp(page);
     const names = ['MIESZKANIE MOKOTÓW – SALON Z ANEKSEM KUCHENNYM, SYPIALNIA, GARDEROBA, PRZEDPOKÓJ', 'W'.repeat(80)];
     const problems = [];
@@ -297,8 +297,8 @@ test.describe('S3 PDF export', () => {
   });
 });
 
-test.describe('S3 CSV export and file names', () => {
-  test('the CSV has no formula-like cells, even for a room at negative coordinates and a formula as the name', async ({ page }) => {
+test.describe('CSV export and file names', () => {
+  test('no CSV cell can run as an Excel formula', async ({ page }) => {
     await openApp(page);
     const room = [[-6000, -4000], [-400, -4000], [-400, -150], [-6000, -150]];
     await importProject(page, { ...newProject(), name: '=HYPERLINK("http://example.invalid")', room, obstacles: [] });
@@ -313,7 +313,7 @@ test.describe('S3 CSV export and file names', () => {
     expect(csv.name).toBe('_HYPERLINK__http___example_invalid__ - elementy.csv');
   });
 
-  test('download names from the name field carry no bidi controls, separators or Windows device names', async ({ page }) => {
+  test('download file names are safe on Windows (no CON, no folders, no hidden marks)', async ({ page }) => {
     await openApp(page);
     const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
     const seen = [];

@@ -25,7 +25,7 @@ const blockIndexedDB = page => page.addInitScript(() => {
   IDBFactory.prototype.open = function () { throw new DOMException('The operation is insecure.', 'SecurityError'); };
 });
 
-test('a valid backup adds every project, a backup with one invalid record adds none', async ({ page }) => {
+test('Import: a good backup adds every project, one broken project rejects the backup', async ({ page }) => {
   await openApp(page);
   await openProjects(page);
   const before = (await savedProjects(page)).length;
@@ -45,7 +45,7 @@ test('a valid backup adds every project, a backup with one invalid record adds n
   expect(page.errors).toEqual([]);
 });
 
-test('[F-15] a backup import that fails in storage is not reported as a wrong file', async ({ page }) => {
+test('Import: a backup blocked by browser storage is not reported as a wrong file (F-15)', async ({ page }) => {
   await blockIndexedDB(page);
   await openApp(page);
   await openProjects(page);
@@ -64,7 +64,7 @@ test('[F-15] a backup import that fails in storage is not reported as a wrong fi
   expect(await page.locator('#projectError').textContent()).not.toBe(wrongFile);
 });
 
-test('[F-15] a backup import whose write is aborted (as on a full disk) is not reported as a wrong file', async ({ page }) => {
+test('Import: a backup on a full disk is not reported as a wrong file (F-15)', async ({ page }) => {
   await openApp(page);
   await openProjects(page);
   const before = (await savedProjects(page)).length;
@@ -84,7 +84,7 @@ test('[F-15] a backup import whose write is aborted (as on a full disk) is not r
   expect(await page.locator('#projectError').textContent()).not.toBe(wrongFile);
 });
 
-test('a single project import with storage blocked ends on the autosave warning, not on "loaded into the library"', async ({ page }) => {
+test('Import: a project imported with storage blocked shows the autosave warning', async ({ page }) => {
   await blockIndexedDB(page);
   await openApp(page);
   await openProjects(page);
@@ -97,7 +97,7 @@ test('a single project import with storage blocked ends on the autosave warning,
   await expect(page.locator('#toast')).toHaveText('Autozapis niedostępny. Wyeksportuj projekt do pliku JSON.');
 });
 
-test('[F-16] a project file over 20 MB is reported as too large, not as a wrong file', async ({ page }) => {
+test('Import: a file over 20 MB is reported as too large (F-16)', async ({ page }) => {
   await openApp(page);
   await openProjects(page);
   const text = Buffer.from(JSON.stringify(projectFile('Duży')));
@@ -117,7 +117,7 @@ test('[F-16] a project file over 20 MB is reported as too large, not as a wrong 
   expect(await page.locator('#projectError').textContent()).toContain('za duży');
 });
 
-test('[F-12] the variants table shows the same count for an imported panel variant with grout as for the current layout', async ({ page }) => {
+test('Import: a panel variant with grout in the file shows the same count as the plan (F-12)', async ({ page }) => {
   await openApp(page);
   await openProjects(page);
   const file = projectFile('Warianty', project => {
@@ -140,7 +140,7 @@ test('[F-12] the variants table shows the same count for an imported panel varia
   expect(cells[2]).toEqual([expect.stringContaining('Fuga 50'), cells[0][1]]);
 });
 
-test('[F-11] an imported project does not carry unknown settings keys into the library', async ({ page }) => {
+test('Import: unknown settings in a file are not stored (F-11)', async ({ page }) => {
   await openApp(page);
   await openProjects(page);
   const file = projectFile('Z ładunkiem', project => ({ ...project, settings: { ...project.settings, notes: 'x'.repeat(5 * 1024 * 1024) } }));
@@ -155,7 +155,7 @@ test('[F-11] an imported project does not carry unknown settings keys into the l
 });
 
 // Not an import path: shows that the skirting defect of F-14 is reachable through the documented "Współrzędne" dialog.
-test('[F-14] skirting for two overlapping pillars entered in "Współrzędne" runs once around their outline', async ({ page }) => {
+test('Costs: skirting runs once around two overlapping pillars (F-14)', async ({ page }) => {
   await openApp(page);
   await page.selectOption('#template', 'rectangle');
   await page.click('#geometry');
@@ -172,7 +172,7 @@ test('[F-14] skirting for two overlapping pillars entered in "Współrzędne" ru
   expect(await page.locator('#skResult').textContent()).toContain('przeszkody 2,25 ');
 });
 
-test('a file with __proto__, constructor and prototype keys loads without polluting Object.prototype', async ({ page }) => {
+test('Import: a file with __proto__ keys cannot change the app (prototype pollution)', async ({ page }) => {
   await openApp(page);
   await openProjects(page);
   const evil = () => JSON.parse('{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted":"yes"}},"prototype":{"polluted":"yes"}}');

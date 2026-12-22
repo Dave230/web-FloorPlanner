@@ -217,7 +217,7 @@ function parseCsv(bytes) {
 
 // ---------- positive control for the PDF measurements ----------
 
-test('the PDF checks of this file see overlapping numbers and text cut off at the page edge (positive control)', async () => {
+test('PDF export: the checker itself finds overlapping numbers and text off the page (self-test)', async () => {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   const font = await pdf.embedFont(await readFile(robotoPath), { subset: true });
@@ -241,8 +241,8 @@ test('the PDF checks of this file see overlapping numbers and text cut off at th
 
 // ---------- 1. plan pages: size, page count, overlapping numbers, text on the page ----------
 
-test.describe('P5a PDF plan pages', () => {
-  test('3 × 3 m room, straight 1285 × 192: one A4 landscape plan page, numbers apart and on the page, cards fill the pages', async ({ page }) => {
+test.describe('PDF export', () => {
+  test('small 3 × 3 m room: one A4 plan page, readable numbers, all cut cards', async ({ page }) => {
     const floor = floors.small;
     const counts = await prepare(page, floor);
     const planPdf = await exportPdf(page, 'plan', floor.tag + '-rzut.pdf');
@@ -265,7 +265,7 @@ test.describe('P5a PDF plan pages', () => {
 
   for (const key of ['h630', 'h300']) {
     const floor = floors[key];
-    test(`12 × 12 m room, herringbone ${floor.length} × ${floor.plank}: A4 landscape overview and detail pages, numbers apart and on the page`, async ({ page }) => {
+    test(`large 12 × 12 m herringbone ${floor.length} × ${floor.plank}: overview and zoomed pages, numbers do not overlap`, async ({ page }) => {
       test.setTimeout(180_000);
       const counts = await prepare(page, floor);
       const planPdf = await exportPdf(page, 'plan', floor.tag + '-rzut.pdf');
@@ -296,7 +296,7 @@ test.describe('P5a PDF plan pages', () => {
   // number is drawn only where the clipped part is at least 30% of the plank AND still wide enough for the label.
   // A 60 mm plank split 40 mm / 20 mm fails the width test on one side and the 30% test or width test on the other,
   // so the uncut plank gets no number on any page. A user installing by number expects every plank on the plan.
-  test('[F-91] every uncut plank of a 12 × 12 m herringbone 300 × 60 floor has its number on a plan page of the PDF', async ({ page }) => {
+  test('every whole plank has its number on a plan page, also at page borders (F-91)', async ({ page }) => {
     test.setTimeout(180_000);
     const floor = floors.h300;
     const counts = await prepare(page, floor);
@@ -323,7 +323,7 @@ test.describe('P5a PDF plan pages', () => {
   // Cut strips 18 mm wide along two walls are under 3 pt wide even on the detail pages, so drawNumber skips them
   // (label under 3.2 pt) on every page, while each of them has its own cut card ("#1045 · 18 × 114 mm"). A user
   // holding the card expects to find that number on the plan, e.g. beside the strip with a leader line.
-  test('[F-92] every cut piece with a card in the 12 × 12 m herringbone 630 × 126 PDF has its number on a plan page', async ({ page }) => {
+  test('every cut piece with a card also has its number on the plan (F-92)', async ({ page }) => {
     test.setTimeout(180_000);
     const floor = floors.h630;
     const counts = await prepare(page, floor);
@@ -350,8 +350,8 @@ test.describe('P5a PDF plan pages', () => {
 
 // ---------- 2. scope and filter ----------
 
-test.describe('P5a PDF scope and filter', () => {
-  test('"Tylko rzut" has no cards, the filter sets the cards, and a mounted piece leaves "Pozostałe docinki"', async ({ page }) => {
+test.describe('PDF export: scope and filters', () => {
+  test('"Tylko rzut" has no cards, the filters pick the cards, mounted pieces drop out', async ({ page }) => {
     test.setTimeout(120_000);
     const counts = await prepare(page, floors.small);
     const run = async (filter, scope) => {
@@ -412,8 +412,8 @@ test.describe('P5a PDF scope and filter', () => {
 
 // ---------- 3. CSV ----------
 
-test.describe('P5a CSV', () => {
-  test('CSV: UTF-8 BOM, semicolons, CRLF, the exact Polish header, decimal commas and one row per element', async ({ page }) => {
+test.describe('CSV export', () => {
+  test('opens in Polish Excel: BOM, semicolons, Polish header, decimal commas, one row per element', async ({ page }) => {
     test.setTimeout(120_000);
     const counts = await prepare(page, floors.small);
     const straight = await download(page, '#downloadCsv', floors.small.tag + '.csv');
@@ -495,10 +495,10 @@ const svgFacts = (page, source) => page.evaluate(text => {
   };
 }, source);
 
-test.describe('P5a SVG', () => {
+test.describe('SVG export', () => {
   for (const key of ['small', 'h300']) {
     const floor = floors[key];
-    test(`SVG of the ${floor.width / 1000} × ${floor.depth / 1000} m room (${floor.pattern} ${floor.length} × ${floor.plank}): XML, mm size = viewBox, nothing outside, one number per element`, async ({ page }) => {
+    test(`${floor.width / 1000} × ${floor.depth / 1000} m room (${floor.pattern}): valid file in millimetres, nothing cut off, one number per element`, async ({ page }) => {
       test.setTimeout(180_000);
       const counts = await prepare(page, floor);
       const file = await download(page, '#downloadSvg', floor.tag + '.svg');

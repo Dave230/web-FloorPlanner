@@ -47,8 +47,8 @@ async function state(page) {
 
 const undoButtons = async page => ({ undo: await page.isEnabled('#undo'), redo: await page.isEnabled('#redo') });
 
-test.describe('P4 flows', () => {
-  test('initial state: right after loading, the cards, the chips and the costs card show numbers, with no layout message', async ({ page }) => {
+test.describe('Main flow', () => {
+  test('after loading, the summary shows numbers, not placeholders', async ({ page }) => {
     // Read the page as soon as the HTML is parsed, without the helper's pause: the app renders the default
     // template synchronously when its module runs, so no "—" placeholder should be left at that point.
     page.errors = [];
@@ -80,7 +80,7 @@ test.describe('P4 flows', () => {
     expect(page.errors).toEqual([]);
   });
 
-  test('happy path: "Litera L z filarem" → slope → Jodełka → moved pattern → saved variant; the variants table matches the cards', async ({ page }) => {
+  test('L room with pillar, slope, herringbone, moved layout, saved variant: the variants table matches the summary', async ({ page }) => {
     await openApp(page);
     // The default project already uses this template, so pick another one first: the choice must really run.
     await page.selectOption('#template', 'rectangle');
@@ -173,7 +173,7 @@ test.describe('P4 flows', () => {
     expect(page.dialogs).toEqual([]);
   });
 
-  test('undo and redo walk through start point, obstacle and length, restoring each exact state', async ({ page }) => {
+  test('undo: undo and redo restore each step exactly (start point, obstacle, length)', async ({ page }) => {
     await openApp(page);
     const states = [await state(page)];
     expect(await undoButtons(page)).toEqual({ undo: false, redo: false });
@@ -231,7 +231,7 @@ test.describe('P4 flows', () => {
     expect(page.errors).toEqual([]);
   });
 
-  test('[F-71] typing 1800 over 630 in "Długość" is undone by one Ctrl+Z', async ({ page }) => {
+  test('undo: a new length typed in a field is undone in one step (F-71)', async ({ page }) => {
     // A user types a value and presses Ctrl+Z to get the old value back. Any editor treats one typed value as one
     // step; the app records every keystroke (1, 18, 180, 1800) as its own history entry.
     await openApp(page);
@@ -260,7 +260,7 @@ test.describe('P4 flows', () => {
     expect(values, 'one Ctrl+Z restores 630, and it is the only step').toEqual(['630']);
   });
 
-  test('[F-72] typing a long project name keeps an earlier plan change in the undo history', async ({ page }) => {
+  test('undo: a long project name does not push earlier changes out of the history (F-72)', async ({ page }) => {
     // The history keeps 60 entries (app.js recordEdit). Because every keystroke of the name is an entry, typing a
     // name of 60 letters pushes the obstacle added just before out of the history, so it can no longer be undone.
     // A user expects typing the name to be one step: two undos remove the name and then the obstacle.
@@ -291,7 +291,7 @@ test.describe('P4 flows', () => {
     expect(after, 'the obstacle and the old name can still be undone').toEqual({ undos: 2, name: 'Pokój', roomInfo: '6 narożników · przeszkody: 1' });
   });
 
-  test('[F-73] Ctrl+Z with the caret in a number field does not undo an earlier, unrelated change of the plan', async ({ page }) => {
+  test('undo: Ctrl+Z inside a number field does not undo an unrelated plan change (F-73)', async ({ page }) => {
     // In a text or number field Ctrl+Z belongs to the field (the browser undoes the typing there). The app catches
     // the shortcut on the whole document, so with the caret in "Długość" it silently removes an obstacle added before.
     await openApp(page);

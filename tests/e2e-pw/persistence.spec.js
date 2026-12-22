@@ -56,8 +56,8 @@ async function exported(page) {
   return { name: download.suggestedFilename(), json: JSON.parse(await readFile(await download.path(), 'utf8')) };
 }
 
-test.describe('P4 persistence', () => {
-  test('nothing is stored before the first edit, and the first edit is stored at once', async ({ page }) => {
+test.describe('Saving and import', () => {
+  test('nothing is saved before the first edit, the first edit is saved at once', async ({ page }) => {
     await openApp(page);
     expect(await savedProjects(page)).toEqual([]);
     await typeInto(page, '[data-key=length]', 700);
@@ -68,7 +68,7 @@ test.describe('P4 persistence', () => {
     expect(page.errors).toEqual([]);
   });
 
-  test('edits survive a reload: fields, room, numbers and variants come back from IndexedDB', async ({ page }) => {
+  test('edits, room, numbers and variants survive a page reload', async ({ page }) => {
     await openApp(page);
     await editProject(page);
     const before = await visible(page);
@@ -93,7 +93,7 @@ test.describe('P4 persistence', () => {
     expect(page.errors).toEqual([]);
   });
 
-  test('"Eksportuj" writes <name>.panele.json that restores the same numbers when imported, as a new copy', async ({ page }) => {
+  test('"Eksportuj" gives a JSON file that imports back as a copy with the same numbers', async ({ page }) => {
     await openApp(page);
     await editProject(page);
     const atExport = await visible(page);
@@ -130,7 +130,7 @@ test.describe('P4 persistence', () => {
     ['a project of another version', json => JSON.stringify({ ...json, version: 2 })],
     ['an empty file', () => '']
   ]) {
-    test(`importing ${label} shows "#projectError" and leaves the open project and the library unchanged`, async ({ page }) => {
+    test(`importing ${label} shows an error and changes nothing`, async ({ page }) => {
       await openApp(page);
       await editProject(page);
       const { json } = await exported(page);
@@ -152,7 +152,7 @@ test.describe('P4 persistence', () => {
     });
   }
 
-  test('[F-75] with the project open in two tabs, an edit in one tab does not silently erase an edit saved from the other', async ({ page, context }) => {
+  test('two tabs: an edit in one tab does not erase what the other tab saved (F-75)', async ({ page, context }) => {
     // Both tabs share one IndexedDB library. Each tab keeps its own copy of the project in memory and autosave writes
     // that whole copy, so the tab that saves last overwrites what the other tab saved a moment earlier. A user who
     // left the planner open in a second tab expects either both changes to be kept or a warning, never a silent loss.
@@ -180,7 +180,7 @@ test.describe('P4 persistence', () => {
     expect(stored.width, 'the width saved from tab 1 is still there').toBe(150);
   });
 
-  test('a valid import after a failed one still works and the error goes away when the dialog is opened again', async ({ page }) => {
+  test('a good import after a failed one works and the old error disappears', async ({ page }) => {
     await openApp(page);
     await editProject(page);
     const { json } = await exported(page);
