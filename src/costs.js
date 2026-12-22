@@ -1,5 +1,6 @@
 // Purchase estimates: material cost by area, skirting boards and underlay. Pure functions, no DOM.
 // Prices are in zloty, areas in m², lengths in mm (like the rest of the app).
+import clipping from 'polygon-clipping';
 
 const number = (value, min, max, fallback = null) => {
   const n = typeof value === 'number' ? value : Number.parseFloat(value);
@@ -46,7 +47,6 @@ export function normalizeCosts(source) {
 }
 
 const edges = ring => ring.map((a, i) => [a, ring[(i + 1) % ring.length]]);
-const ringLength = ring => edges(ring).reduce((sum, [a, b]) => sum + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
 const signedArea = ring => edges(ring).reduce((sum, [a, b]) => sum + a[0] * b[1] - b[0] * a[1], 0) / 2;
 
 // Corners of a ring: "convex" points outwards, "reflex" points inwards. Nearly straight vertices (under about 1°) are skipped.
@@ -76,22 +76,54 @@ export function materialCost(costs, netArea, recommendedReserve) {
   };
 }
 
-// Skirting boards run along the walls and around the obstacles, minus the door openings.
+// Distance from point p to the segment ab.
+function segmentDistance([px, py], [ax, ay], [bx, by]) {
+  const dx = bx - ax, dy = by - ay, size = dx * dx + dy * dy;
+  const t = size ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / size)) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+
+// The floor outline: the room minus the union of the obstacles, clipped to the room. Each polygon is
+// [outer, ...holes]; the closing point that polygon-clipping repeats is dropped.
+function floorOutline(project) {
+  const floor = project.obstacles.length
+    ? clipping.difference([project.room], ...project.obstacles.map(ring => [ring]))
+    : [[project.room]];
+  return floor.map(polygon => polygon.map(ring => {
+    const last = ring.at(-1), first = ring[0];
+    return ring.length > 1 && last[0] === first[0] && last[1] === first[1] ? ring.slice(0, -1) : ring;
+  }).filter(ring => ring.length >= 3));
+}
+
+// Skirting boards run along the floor outline: the walls and the free sides of the obstacles, minus the door openings.
+// A side of an obstacle against a wall, inside another obstacle or outside the room has no floor next to it.
 export function skirtingBoards(project) {
   const { pieceLength, cutReserve, price: unitPrice } = project.costs.skirting;
-  const walls = ringLength(project.room);
-  const around = project.obstacles.reduce((sum, ring) => sum + ringLength(ring), 0);
+  const roomEdges = edges(project.room);
+  let walls = 0, around = 0, inner = 0, outer = 0;
+  for (const [outline, ...holes] of floorOutline(project)) {
+    for (const ring of [outline, ...holes]) {
+      for (const [a, b] of edges(ring)) {
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const middle = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        if (roomEdges.some(([c, d]) => segmentDistance(middle, c, d) < 0.01)) walls += length;
+        else around += length;
+      }
+    }
+    // Along the outer ring a convex corner of the floor is an inner corner of the skirting; around a hole
+    // (an obstacle inside the floor) it is the other way round. The winding of each ring does not matter.
+    const found = corners(outline);
+    inner += found.convex;
+    outer += found.reflex;
+    for (const hole of holes) {
+      const holeCorners = corners(hole);
+      outer += holeCorners.convex;
+      inner += holeCorners.reflex;
+    }
+  }
   const doors = project.planning.marks.filter(mark => mark.type === 'door');
   const doorWidth = doors.reduce((sum, mark) => sum + mark.width, 0);
   const total = Math.max(0, walls + around - doorWidth);
-  const roomCorners = corners(project.room);
-  // Inside the room a convex corner is an inner corner of the skirting; around an obstacle it is the other way round.
-  let inner = roomCorners.convex, outer = roomCorners.reflex;
-  for (const ring of project.obstacles) {
-    const found = corners(ring);
-    outer += found.convex;
-    inner += found.reflex;
-  }
   const pieces = Math.ceil(total * (1 + cutReserve / 100) / pieceLength - 1e-9);
   return {
     walls, around, doorWidth, doors: doors.length, total, inner, outer, caps: doors.length * 2,

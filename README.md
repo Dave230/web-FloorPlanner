@@ -47,7 +47,7 @@ Numeracja idzie rzędami od punktu startowego. Żeby zacząć montaż od konkret
 
 ## Pozostałe funkcje
 
-- **Koszty i zapas:** cena za m², suwak zapasu (domyślnie 7% dla prostego układu i 12% dla pozostałych) oraz koszt netto i z zapasem. Do tego listwy przypodłogowe (obwód ścian i przeszkód minus drzwi, zapas na cięcia 45°, narożniki i zaślepki), podkład (z powierzchni netto lub brutto, cena za m² albo za rolkę) i przycisk „Kopiuj listę zakupów”. Ceny są puste, dopóki ich nie wpiszesz. Dane zapisują się w projekcie.
+- **Koszty i zapas:** cena za m², suwak zapasu (domyślnie 7% dla prostego układu i 12% dla pozostałych) oraz koszt netto i z zapasem. Do tego listwy przypodłogowe (obwód podłogi, czyli ściany i odsłonięte boki przeszkód, minus drzwi, zapas na cięcia 45°, narożniki i zaślepki), podkład (z powierzchni netto lub brutto, cena za m² albo za rolkę) i przycisk „Kopiuj listę zakupów”. Ceny są puste, dopóki ich nie wpiszesz. Dane zapisują się w projekcie.
 - **Gotowe rozmiary:** lista popularnych wymiarów nad polami Długość i Szerokość (panel 1380 × 193, jodełka 630 × 126, płytki 600 × 600 i 600 × 1200). Każdy można zmienić, usunąć albo dodać własny. Lista jest w przeglądarce, nie w projekcie.
 - **Miarka:** dwa kliknięcia pokazują odległość oraz jej część poziomą i pionową. Przyciąga do narożników i niczego nie zapisuje w projekcie.
 - **Pasek nad rzutem:** narzędzia (Wybierz, Przesuń widok, Przesuń układ, Edytuj obrys), Cofnij i Ponów oraz legenda kolorów. Podczas rysowania i edycji pasek pokazuje podpowiedź, „Anuluj (Esc)”, „Zakończ” i przełącznik przyciągania do siatki 50 mm (po wyłączeniu punkty ustawiasz co 1 mm).
