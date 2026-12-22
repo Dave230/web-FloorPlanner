@@ -30,23 +30,33 @@ function open() {
     const tx = db.transaction(['projects', 'settings'], 'readwrite');
     const finished = complete(tx);
     const settings = tx.objectStore('settings');
+    // Projects of the older "Planer paneli" (localStorage) are copied into the library once. The "migrated" flag is set
+    // only after they were really read: a start with localStorage blocked tries again next time (F-44). Starts that
+    // set the flag without reading them (older versions) are repaired: legacy projects missing from the library are
+    // still added. The legacy key is never deleted.
+    // The repair runs once ("legacyChecked"), so a project the user deletes later does not come back.
+    const projects = tx.objectStore('projects');
     const migrated = settings.get('migrated');
-    migrated.onsuccess = () => {
-      if (migrated.result) return;
-      try {
-        const legacy = JSON.parse(localStorage.getItem(legacyKey) ?? '[]');
-        const projects = tx.objectStore('projects');
-        if (Array.isArray(legacy)) {
-          for (const [i, record] of legacy.entries()) {
-            try {
-              const project = validateProject(record);
-              projects.put({ ...project, saved: record.saved ?? '' });
-              if (!i) settings.put(project.id, 'active');
-            } catch { /* Leave unreadable entries in the original storage. */ }
-          }
+    const checked = settings.get('legacyChecked');
+    const stored = projects.getAllKeys();
+    stored.onsuccess = () => {
+      if (migrated.result && checked.result) return;
+      let legacy;
+      try { legacy = JSON.parse(localStorage.getItem(legacyKey) ?? '[]'); }
+      catch { return; /* localStorage unavailable or unreadable: try again on the next start */ }
+      const known = new Set(stored.result);
+      if (Array.isArray(legacy)) {
+        for (const [i, record] of legacy.entries()) {
+          try {
+            const project = validateProject(record);
+            if (known.has(project.id)) continue;
+            projects.put({ ...project, saved: record.saved ?? '' });
+            if (!i && !migrated.result) settings.put(project.id, 'active');
+          } catch { /* Leave unreadable entries in the original storage. */ }
         }
-      } catch { /* IndexedDB is still usable if legacy storage is unavailable. */ }
-      settings.put(true, 'migrated');
+      }
+      if (!migrated.result) settings.put(true, 'migrated');
+      settings.put(true, 'legacyChecked');
     };
     await finished;
     return db;

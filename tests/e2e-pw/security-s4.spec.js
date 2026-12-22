@@ -388,7 +388,10 @@ test('[F-44] a legacy project is still migrated after one start with localStorag
   await blocked.addInitScript(blockedLocalStorage);
   await blocked.goto('/');
   await blocked.locator('#panelLayer .board').first().waitFor();
-  await expect.poll(() => setting(blocked, 'migrated')).toBe(true);
+  // The library opened (the start project is drawn); the legacy projects could not be read, so the start must not
+  // mark them as migrated (before the F-44 fix it did).
+  await blocked.waitForTimeout(500);
+  expect(await setting(blocked, 'migrated')).not.toBe(true);
   await blocked.close();
 
   // Next start with localStorage readable again; the legacy data is still there.
