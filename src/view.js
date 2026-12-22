@@ -35,6 +35,7 @@ export function createPlanView(svg) {
   const layer = name => svg.querySelector('#' + name + 'Layer');
   const grid = svg.querySelector('#gridSurface');
   const scale = document.querySelector('#scale');
+  const zoomTools = document.querySelector('#zoomTools');
   let box, zoom = 1, translate = [0, 0], unit = 1;
   let project, pieces = [], active = null, selectedSlope, planning;
   let measurement = { points: [], cursor: null };
@@ -156,7 +157,12 @@ export function createPlanView(svg) {
     if (!box || !svg.clientWidth || !svg.clientHeight) return;
     const spanX = Math.max(box.right - box.left, 400), spanY = Math.max(box.bottom - box.top, 400);
     const availableX = Math.max(100, svg.clientWidth - Math.min(150, svg.clientWidth * 0.26));
-    const availableY = Math.max(100, svg.clientHeight - Math.min(120, svg.clientHeight * 0.25));
+    // The floating zoom buttons sit over the bottom edge of the plan. The room is centred, so the margin at the bottom
+    // must be as tall as the buttons, or a wide room puts its corner under them (F-74).
+    const tools = zoomTools?.getBoundingClientRect(), frame = svg.getBoundingClientRect();
+    const toolsHeight = tools?.height > 0 ? Math.max(0, frame.bottom - tools.top) + 8 : 0;
+    const reserveY = Math.max(Math.min(120, svg.clientHeight * 0.25), Math.min(2 * toolsHeight, svg.clientHeight * 0.5));
+    const availableY = Math.max(100, svg.clientHeight - reserveY);
     const base = Math.max(spanX / availableX, spanY / availableY);
     unit = base / zoom;
     const w = svg.clientWidth * unit, h = svg.clientHeight * unit;

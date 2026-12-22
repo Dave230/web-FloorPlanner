@@ -2,7 +2,7 @@ import './style.css';
 import { bounds, containsObstacle, floorGeometry, planLayout, projectOntoEdge, maxObstacles, rectangle, roomFits, validRing, wallClearances } from './geometry.js';
 import { angles, cleanName, groutSizes, newProject, patternLabels, recommendedReserve, reserveAdvice, reserveRange, templateGeometry, validateProject } from './project.js';
 import { formatMoney, formatNumber, materialCost, rolls, normalizeCosts, shoppingList, shoppingTotal, skirtingBoards, underlayCost } from './costs.js';
-import { getProject, importLibrary, lastProject, listProjects, onLibraryChange, removeFromLibrary, saveToLibrary, setActive } from './library.js';
+import { getProject, getSetting, importLibrary, lastProject, listProjects, onLibraryChange, removeFromLibrary, saveToLibrary, setActive, setSetting } from './library.js';
 import { createPlanView, measured, rounded } from './view.js';
 import { showIcons } from './icons.js';
 import { createCollapsibleCards } from './cards.js';
@@ -2102,10 +2102,15 @@ setMode('inspect');
 historyButtons();
 // First visit: the guide opens once (unless a shared link was opened); the example hint follows it.
 const guideKey = 'planer-podlogi:guide-seen';
-const guideSeen = () => { try { return Boolean(localStorage.getItem(guideKey)); } catch { return true; } };
+// The flag is also kept in IndexedDB: with localStorage full the write fails, and the guide would open on every start (F-43).
+async function guideSeen() {
+  try { if (localStorage.getItem(guideKey)) return true; } catch { return true; }
+  try { return Boolean(await getSetting(guideKey)); } catch { return false; }
+}
 let firstRun = false;
 const guide = createGuide(() => {
   try { localStorage.setItem(guideKey, '1'); } catch { /* ignore */ }
+  setSetting(guideKey, true).catch(() => { /* the library may be unavailable: then only localStorage remembers it */ });
   if (firstRun) { firstRun = false; showWelcome(); }
 });
 $('#openGuide').addEventListener('click', () => guide.open());
@@ -2114,7 +2119,9 @@ openSharedLink().then(opened => opened || lastProject().then(last => {
   if (!last) { firstRun = true; return; }
   // "Poddasze" was the old automatic project name; show it as the current default.
   if (savedRevision === 0 && !dirty) return loadProject(last.name === 'Poddasze' ? { ...last, name: 'Pokój' } : last);
-})).catch(() => toast('Biblioteka lokalna niedostępna. Możesz nadal eksportować projekty.')).finally(() => {
-  if (!sharedStart && !guideSeen()) guide.open();
+})).catch(() => toast('Biblioteka lokalna niedostępna. Możesz nadal eksportować projekty.')).finally(async () => {
+  if (!sharedStart && !await guideSeen()) guide.open();
   else if (firstRun && !viewing) { firstRun = false; showWelcome(); }
 });
+// A link pasted into the address bar of an open tab changes only the fragment: the page is not reloaded (F-25).
+window.addEventListener('hashchange', () => { if (hasShareLink(location.hash)) openSharedLink(); });

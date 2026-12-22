@@ -105,9 +105,9 @@ test.describe('Share links', () => {
     // Pasting the link into the address bar of the open app changes only the fragment: no page load.
     await page.goto('/' + hash);
     await page.waitForTimeout(1500);
-    // Precondition: the same document now holds the link in its address.
-    expect(await page.evaluate(() => ({ same: window.__sameDocument === true, link: location.hash.startsWith('#p=1.') })))
-      .toEqual({ same: true, link: true });
+    // Precondition: the page was not reloaded. The app removes the link from the address once it has read it, as after a
+    // fresh load, so the address is not checked.
+    expect(await page.evaluate(() => window.__sameDocument === true)).toBe(true);
     // A user expects the same as after a fresh load: the question whether to load the copy.
     expect({ dialogs: page.dialogs.length, name: await projectName(page) }).toEqual({ dialogs: 1, name: 'Projekt Ani' });
   });

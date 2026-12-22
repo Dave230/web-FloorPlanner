@@ -103,6 +103,20 @@ export async function lastProject() {
   return record ? withMeta(record) : (await listProjects())[0];
 }
 
+// Small flags that must survive when localStorage is full or blocked (the guide was shown, F-43).
+export async function getSetting(key) {
+  const db = await open();
+  return requestResult(db.transaction('settings').objectStore('settings').get(key));
+}
+
+export async function setSetting(key, value) {
+  const db = await open();
+  const tx = db.transaction('settings', 'readwrite');
+  const finished = complete(tx);
+  tx.objectStore('settings').put(value, key);
+  await finished;
+}
+
 export async function setActive(id) {
   const db = await open();
   const tx = db.transaction('settings', 'readwrite');
