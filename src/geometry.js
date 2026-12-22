@@ -370,7 +370,12 @@ export function patternLattice(settings) {
   const grout = settings.grout ?? 0;
   const length = settings.length + grout, width = settings.width + grout;
   if (settings.pattern === 'herringbone') {
-    return { a: [length, -length], b: [width, width], angle: settings.angle === 90 ? 0 : settings.angle };
+    const angle = settings.angle === 90 ? 0 : settings.angle;
+    // A mirrored herringbone is laid in the mirror image of the room (x → 2·anchor − x), so an offset (dx, dy) moves
+    // the pattern by (−dx, dy). Mirroring the vectors and the angle gives the offsets that map it onto itself (F-54).
+    return settings.mirror
+      ? { a: [-length, -length], b: [-width, width], angle: -angle }
+      : { a: [length, -length], b: [width, width], angle };
   }
   if (settings.pattern === 'chevron') {
     const theta = (settings.cutAngle ?? 45) * Math.PI / 180;

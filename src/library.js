@@ -14,7 +14,8 @@ function requestResult(request) {
 function complete(transaction) {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = resolve;
-    transaction.onabort = () => reject(transaction.error ?? new Error('Zapis został przerwany.'));
+    // Always a DOMException, so callers can tell a storage failure from an invalid file (app.js import).
+    transaction.onabort = () => reject(transaction.error ?? new DOMException('Zapis został przerwany.', 'AbortError'));
   });
 }
 

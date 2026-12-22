@@ -189,6 +189,10 @@ document.addEventListener('keydown', event => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || document.querySelector('dialog[open]')) return;
   const key = event.key.toLowerCase();
   if (key !== 'z' && key !== 'y') return;
+  // In a text or number field Ctrl+Z undoes the typing there, as everywhere else; the project history is for the
+  // plan (F-73). The field's own edit is one history step anyway once the field is left.
+  const field = event.target.closest?.('input, textarea, select, [contenteditable="true"]');
+  if (field && !field.readOnly && !field.disabled && field.type !== 'checkbox' && field.type !== 'radio' && field.type !== 'range') return;
   event.preventDefault();
   moveHistory(key === 'y' || event.shiftKey);
 });
@@ -717,7 +721,7 @@ function syncInputs() {
   $('#warningsTitle').textContent = tiles ? 'Płytki z ostrzeżeniem' : 'Panele z ostrzeżeniem';
   $('#warningsDetail').textContent = tiles ? 'Za krótkie lub za wąskie docinki' : 'Wymiary lub mijanka';
   svg.classList.toggle('has-tiles', tiles);
-  for (const [mode, label] of [['inspect', tiles ? 'Wskaż płytkę' : 'Wskaż panel'], ['move', tiles ? 'Przesuń układ płytek' : 'Przesuń układ paneli']]) {
+  for (const [mode, label] of [['inspect', tiles ? 'Wybierz: wskaż płytkę' : 'Wybierz: wskaż panel'], ['move', tiles ? 'Przesuń układ płytek' : 'Przesuń układ paneli']]) {
     const tool = document.querySelector('.tool[data-mode="' + mode + '"]');
     tool.setAttribute('aria-label', label);
   }
@@ -2024,21 +2028,36 @@ $('#importFile').addEventListener('change', async event => {
   const file = event.target.files[0];
   event.target.value = '';
   if (!file) return;
+  // Each failure gets its own message (F-15, F-16): a file that is too big, a file that is not a project, or a good
+  // file that the browser could not store.
+  const fail = message => {
+    $('#projectError').classList.remove('ok');
+    $('#projectError').textContent = message;
+  };
+  if (file.size > 20 * 1024 * 1024) return fail('Plik jest za duży (ponad 20 MB). Projekt z Planera podłogi zajmuje zwykle kilkadziesiąt kB.');
+  let input, next;
   try {
-    if (file.size > 20 * 1024 * 1024) throw new Error('Plik projektu jest za duży.');
-    const input = JSON.parse(await file.text());
-    if (input?.type === 'floorplanner-backup' && input.version === 1) {
+    input = JSON.parse(await file.text());
+    if (!(input?.type === 'floorplanner-backup' && input.version === 1)) next = validateProject(input);
+  } catch {
+    return fail('Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.');
+  }
+  try {
+    if (!next) {
       const count = await importLibrary(input.projects);
       await renderProjectList();
       toast('Dodano projekty z kopii: ' + count + '.');
       return;
     }
-    const next = validateProject(input);
     next.id = crypto.randomUUID();
     if (await loadProject(next, true)) toast('Projekt wczytany do bieżącej biblioteki.');
-  } catch {
-    $('#projectError').classList.remove('ok');
-    $('#projectError').textContent = 'Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.';
+  } catch (error) {
+    // importLibrary validates every record before writing, so an invalid record in a backup is still a file problem.
+    if (error instanceof DOMException || error?.name === 'ConflictError') {
+      fail('Plik jest poprawny, ale przeglądarka nie mogła go zapisać (pamięć pełna albo zablokowana). Zwolnij miejsce lub wyłącz tryb prywatny i spróbuj ponownie.');
+    } else {
+      fail('Nie udało się wczytać pliku. Wybierz JSON wyeksportowany z Planera podłogi.');
+    }
   }
 });
 

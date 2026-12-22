@@ -135,8 +135,9 @@ describe('B3 periodicity: a full lattice vector from patternLattice gives the sa
       const settings = { ...panel, pattern: 'herringbone', length, width, angle: 90, mirror: true };
       const { a, b } = patternLattice(settings);
       // Positive control: the same pattern without the mirror is periodic.
+      // patternLattice gives the mirrored pattern its own (mirrored) vectors, so the control uses the plain ones.
       const plain = { ...settings, mirror: false };
-      expect(signature(shifted(plain, b))).toEqual(signature(shifted(plain, [0, 0])));
+      expect(signature(shifted(plain, patternLattice(plain).b))).toEqual(signature(shifted(plain, [0, 0])));
       const reference = signature(shifted(settings, [0, 0]));
       expect({ size: `${length}×${width}`, a: signature(shifted(settings, a)), b: signature(shifted(settings, b)) })
         .toEqual({ size: `${length}×${width}`, a: reference, b: reference });
