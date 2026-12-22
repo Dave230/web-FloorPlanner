@@ -1,0 +1,56 @@
+[
+  {
+    "id": "F-105",
+    "verdict": "confirmed",
+    "reason": "src/style.css:59 sets --blue to #3b82f6 in :root[data-theme=\"dark\"] and style.css:115 paints button.primary with it and white text; buttons are 14px weight 600 (style.css button rule), so the 4.5:1 normal-text threshold applies. My own WCAG relative-luminance calculation gives L(#3b82f6)=0.2355, ratio (1.05)/(0.2855)=3.678:1; the fix value #2563eb gives 5.169:1, so both numbers in the record are right.",
+    "reproduced": "a11y.spec.js, desktop-1440x900 and tablet-768x1024, 2 runs: main page dark -> 'color-contrast (serious) x4: #save' (+ label mismatch from F-106), expected []; dialogs dark: #import, #downloadInstallation, button[value=\"draw\"] (planning, furniture), #applyGeometry, #guideNext x1 each; variants #variantForm > .primary on desktop only (tablet passes). Light-theme scans pass. Own check (computed styles, 3 viewports): #save/#optimize/#openInstallation/#copyShopping rgb(255,255,255) on rgb(59,130,246), 14px/600, ratio 3.678, expected >= 4.5.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "WCAG 1.4.3 AA failure on every primary action button in the dark theme, which users with a dark system setting get; text stays above 3:1 and the light theme passes, so no data or calculation is at risk. README 'Ograniczenia' documents nothing about it.",
+    "root_cause_group": "dark --blue too light (style.css:59)"
+  },
+  {
+    "id": "F-106",
+    "verdict": "confirmed",
+    "reason": "index.html:56 has aria-label=\"Wskaż panel\" with visible .tool-label 'Wybierz', and index.html:60 has aria-label=\"Przesuń wierzchołek obrysu\" with visible 'Edytuj obrys'; aria-label overrides the content, so the visible word is not in the accessible name (WCAG 2.5.3). The other tool buttons contain their visible text.",
+    "reproduced": "a11y.spec.js, 2 runs: main light desktop 'label-content-name-mismatch (serious) x2: .active' (inspect + edit), tablet x1 (.active only; own check shows the .tool-label of pan/move/measure/edit is display:none on tablet, only 'Wybierz' is shown); same in dark. Expected []. Own check: toHaveAccessibleName('Wskaż panel') and ('Przesuń wierzchołek obrysu') pass.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "Level A failure for speech-input users on two of the five plan tools; the closest scale entry is a misleading label. No calculation or data impact.",
+    "root_cause_group": "tool aria-label differs from visible label (index.html:56,60)"
+  },
+  {
+    "id": "F-107",
+    "verdict": "confirmed",
+    "reason": "index.html:293 declares <div id=\"guideStage\"> without tabindex; src/guide.js fills it with text and videos that only get controls under prefers-reduced-motion, so it has no focusable content while it scrolls. The record itself says Edge makes it a Tab stop, which the positive control confirms, so the barrier exists only in browsers without keyboard-focusable scrollers.",
+    "reproduced": "a11y.spec.js, 2 runs, desktop and tablet, light and dark: 'scrollable-region-focusable (serious) x1: #guideStage', expected []. Positive control 'the guide text that scrolls can be reached and scrolled with the keyboard' passes. Own check: tabindex attr null, tabIndex -1, 0 focusable children, scrollHeight/clientHeight 764/668 (desktop), 703/536 (laptop), 817/792 (tablet).",
+    "severity": "SUGESTIE",
+    "severity_reason": "Missing defence layer: in the tested browser (Edge) the region is reachable and scrollable by keyboard, so no barrier is demonstrated.",
+    "root_cause_group": "#guideStage lacks tabindex (index.html:293)"
+  },
+  {
+    "id": "F-108",
+    "verdict": "confirmed",
+    "reason": "src/app.js:1344-1345 call closeShareMenu() (app.js:1792-1795), which only sets hidden and aria-expanded and never moves focus, so a focused menu item disappears and document.activeElement becomes <body>. The record overstates the consequence: in Edge the sequential focus start point survives, so the next Tab goes to #export and Shift+Tab to #share; the user does not have to Tab from the top.",
+    "reproduced": "a11y.spec.js [F-108], desktop and tablet, 2 runs: Expected '#share', Received 'body' (precondition #shareView focused holds). Own check from #shareEdit on 3 viewports, 2 runs: activeElement body after Escape; next Tab -> #export, then Shift+Tab -> #share.",
+    "severity": "SUGESTIE",
+    "severity_reason": "Focus is lost visually and for screen readers, but in the tested browser Tab continues right after the menu, so keyboard users are not sent back to the start of the page; a small focus-management defect.",
+    "root_cause_group": "closeShareMenu does not restore focus (app.js:1792)"
+  },
+  {
+    "id": "F-109",
+    "verdict": "confirmed",
+    "reason": "index.html:85 svg#plan has no tabindex and neither src/app.js nor src/view.js handles Arrow keys (grep of HEAD finds none); the move tool works only through svg pointer handlers (app.js:1492-1500). The record correctly names the offset fields as a working keyboard alternative.",
+    "reproduced": "a11y.spec.js [F-109], desktop and tablet, 2 runs: 15 Tab stops after the move tool ['[data-mode=measure]','[data-mode=edit]','#cancelShape','#zoomOut','#fit','#zoomIn','#toggleWorkspace','#showWarnings','card:Pomieszczenie','#template',...], expected to contain '#plan'. Own check: svg tabIndex -1, no tabindex attr; even after forcing focus onto the svg, ArrowRight x2 + ArrowDown leave offsetX at '0'.",
+    "severity": "SUGESTIE",
+    "severity_reason": "The documented offset fields ('Przesunięcie X/Y') move the layout without a mouse, so the defect adds only a keyboard-inoperable mode, not a missing capability.",
+    "root_cause_group": "plan has no keyboard interaction (index.html:85, app.js:1492)"
+  },
+  {
+    "id": "F-74",
+    "verdict": "confirmed",
+    "reason": "src/view.js:158-160 reserve min(150, 26%) px horizontally and min(120, 25%) px vertically, split equally, without regard to #zoomTools (style.css:262, right/bottom 13px, 146x36 px). Independent recomputation on laptop: clientWidth 917, clientHeight 330 -> availX 767, availY 247.5, height-limited unit 10.505 mm/px, floor 761.5x247.5 px, floor right 883.0 and bottom 507.4 (measured 883.06/507.67) vs zoomTools left 801.8 and top 500.1, giving 81.3x7.5 px overlap exactly as the proof reports.",
+    "reproduced": "responsive.spec.js [F-74], 2 runs: laptop-1366x768 fails at the overlap assertion, Received {planHeight: 330, scaleOverFloor: null, zoomToolsOverFloor: {width: 81.3, height: 7.5}}, expected zoomToolsOverFloor null; desktop and tablet pass; all 12 template controls pass on all 3 sizes. Own check: same overlap 81.26x7.54 on laptop; desktop and tablet are width-limited, so the vertical overlap is negative (-49 and -130 px).",
+    "severity": "ŚREDNIE",
+    "severity_reason": "Layout problem on a smaller screen (the scale's own example): the bottom-right corner and wall of a long room sit under the zoom buttons after 'Dopasuj widok'; the user can zoom out or pan, and nothing is computed wrongly.",
+    "root_cause_group": "fit margins ignore floating zoom controls (view.js:158-159)"
+  }
+]

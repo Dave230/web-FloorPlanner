@@ -2,46 +2,46 @@
   {
     "id": "F-51",
     "verdict": "confirmed",
-    "reason": "HEAD geometry.js:381-416 has no guard for length/width <= 0: the only early returns are an empty surface, herringbone/chevron length <= width and the basket multiple check, so straight 630×0 or -630×126 tiles nothing and returns the `empty` object (line 384) with needed 0 and no message. The sizes cannot be reached: validateProject requires integers in limits [1, 20000] (project.js:13-17, :168-176), the inputs have min=1 (index.html:165-166) and app.js:1160 ignores invalid input.",
-    "reproduced": "2 runs, geometry.edge.test.js:57: expected [] but got ['straight 630×0','straight -630×126','straight 630×-126','straight 0×0','herringbone 630×-126','chevron 630×-126','basket 0×0']. The positive control (needed > 0 and no message in all 4 patterns) passed, and the reachability test 'the import rejects zero, negative and fractional plank sizes' passed.",
+    "reason": "planLayout (geometry.js:381-416 at HEAD) has no check for length/width <= 0; for 7 of 16 combinations it returns needed 0, waste 0 and no message. The test calls the real templateGeometry/floorGeometry/planLayout, and the positive control (630x126 etc. in all 4 patterns) passes. validateProject (project.js:13 limits, :122 Number.isInteger) and the passing reachability test show that neither the UI nor an import can deliver such sizes.",
+    "reproduced": "2 runs, both fail at expect(silent).toEqual([]): received ['straight 630×0','straight -630×126','straight 630×-126','straight 0×0','herringbone 630×-126','chevron 630×-126','basket 0×0'], expected [].",
     "severity": "SUGESTIE",
-    "severity_reason": "This is a missing defence layer. The UI, a JSON file and a share link all reject such sizes before they reach planLayout, so no user-visible effect was shown.",
-    "root_cause_group": "planLayout input guard"
+    "severity_reason": "This is a missing defence layer. Validation blocks the input on every documented path, so the user sees no effect.",
+    "root_cause_group": "planLayout: no size guard"
   },
   {
     "id": "F-54",
     "verdict": "confirmed",
-    "reason": "With the mirror on, planLayout maps an offset (dx, dy) to the pattern origin (anchor.x - dx, anchor.y + dy) (geometry.js:399-403). optimizer.js:77-82 adds R(angle)·v without the x flip. At 90° the vector b = (126, 126) then shifts the pattern by (-126, 126), which is -a/5 and not a lattice vector. An own script (artifacts/verify-V12/f54.mjs) shows that the mirror-on layout is unchanged by the offsets +a and (-b0, b1) but changed by the offset +b (warnings 37 -> 39 at (0,0); 286 -> 284 planks at (137,59)), while the mirror-off pattern is unchanged by +b. The cited offset (370, 260) really gives 279 planks, 14.28% waste and 29 problem pieces against the optimizer's pick (-8,-8) with 283 planks, 15.49% and 33.",
-    "reproduced": "2 runs each. optimizer.test.js D4: expected best [279/14.28/29 ×3] at (-370,260), got [283/15.49/33 ×3] at (-8,-8). The control (both base layouts 283/15.49/37) and the planLayout check at (370,260) = 279/14.28/29 passed. patterns.test.js B3 [F-54]: the shift by b gave a different signature, and the mirror-off control passed. Own checks: in the optimizer's 5×5 starting grid (divisions = 5 for 283 planks) the applied offsets give only 5 distinct layouts, against 25 with x mirrored (f54-grid.mjs). A brute-force search over the true cell (576 samples) also reaches 279 planks.",
+    "reason": "With the mirror on, planLayout maps offset (dx,dy) to pattern origin (ax-dx, ay+dy) (geometry.js:399-403). optimizer.js:77-82 adds patternLattice vectors (geometry.js:370) unmirrored. b=(w,w) becomes (-w,w), which is not in the lattice spanned by (l,-l),(w,w), so the layout changes. a happens to survive because (-l,-l) = -(l/w)·b and 630/126 = 5. My own script confirms this: mirrored vectors keep the layout and the applied ones do not. On top of that, the optimizer's 5x5 coarse grid collapses to only 5 distinct layouts (25 with x mirrored). The cited (370,260) layout is really better.",
+    "reproduced": "Proofs, 2 runs each. optimizer.test.js: mirrored.best = 3x {283, 15.49%, 33 issues} at (-8,-8), expected 3x {279, 14.28%, 29} (the plain mirror-image run picks (-370,260)). patterns.test.js: shift by b gives 297 / 19.30 vs reference 299 / 19.84. Own check (artifacts/verify-V12/f54.mjs, default project gap 12): shift by applied b changes the layout at (0,0) (warnings 37->39), at (137,59) (286->284 planks) and at (-8,-8) (33->34). The applied a and the mirrored a/b keep the layout, and with the mirror off, b keeps it. planLayout at (370,260) gives 279 planks / 14.28% / 29 problem pieces, against the optimizer pick (-8,-8) with 283 / 15.49% / 33 and the current layout with 283 / 15.49% / 37. A brute force over the true cell also reaches 279 planks. f54-grid.mjs: the 5x5 grid as applied gives 5 distinct layouts, and with x mirrored it gives 25.",
     "severity": "ŚREDNIE",
-    "severity_reason": "The default project is affected. Every proposal of the optimizer is 4 planks (1.4%) and 4 problem pieces worse than a layout it should find, because it samples one fifth of the offset space. Each layout's own count stays correct, and README 'Ograniczenia' says the optimizer gives no guaranteed minimum, so this is not a wrong material calculation. It is still a systematic search error, not sampling luck.",
+    "severity_reason": "README 'Ograniczenia' documents that the optimizer only samples, but this is a systematic error that throws away most of the search. It hits the default project: the optimizer proposes 4 more planks (283 vs 279) and 4 more problem pieces than a layout it should find. The material count of each layout is still right, so this is not KRYTYCZNE.",
     "root_cause_group": "optimizer lattice not mirrored"
   },
   {
     "id": "F-55",
     "verdict": "confirmed",
-    "reason": "geometry.js:268-272 (HEAD) pushes 'za mała mijanka spoin' onto both pieces of every lower seam that is too close to an upper seam. A piece with both ends too close therefore gets the reason twice. By hand: row-1 seams are at 600/1200/1800 and row-2 seams at 300/900/1500, all 300 mm < 400 apart, so the pieces 300-900 and 900-1500 each touch two flagged seams. app.js:347 joins the reasons into the tooltip, so the text repeats.",
-    "reproduced": "2 runs, warnings.test.js:102: the pieces at x 300 and 900 have ['za mała mijanka spoin','za mała mijanka spoin'], expected one entry. The precondition passed: all 4 row-2 pieces carry the reason and warnings = 4.",
+    "reason": "geometry.js:268-272 pushes 'za mała mijanka spoin' once for each offending seam of the row below. A piece with offending seams at both ends gets the reason twice. By hand: 600 mm planks with half stagger give row-1 seams at 600/1200/1800 and row-2 seams at 300/900/1500, every one 300 < 400 mm from the row above, so the pieces 300-900 and 900-1500 have two offending seams each. app.js:347 at HEAD joins piece.reasons into #panelInfo (the piece info line, not a hover tooltip), so the text repeats.",
+    "reproduced": "2 runs, plus a 3rd isolated run. The final toEqual fails: the pieces at box.left 300 and 900 have ['za mała mijanka spoin','za mała mijanka spoin'], expected one entry. The preconditions (all row-2 pieces flagged, warnings = 4) pass.",
     "severity": "SUGESTIE",
-    "severity_reason": "Only the tooltip text repeats. The warning count (per piece) and the optimizer (reasons.length > 0) give the same result.",
-    "root_cause_group": "seam reason not deduplicated"
+    "severity_reason": "The info text shows a cosmetic duplicate. Warning counts and optimizer scores count pieces, not reasons, so they are unaffected.",
+    "root_cause_group": "seam check: duplicate reason push"
   },
   {
     "id": "F-56",
     "verdict": "confirmed",
-    "reason": "Every tile is clipped against the whole floor surface (geometry.js:130 and :169 via rowTiles :182-189 and herringbone :298), and app.js:457 runs planLayout synchronously in render(). The plan is reachable: own script f56.mjs shows that validateProject accepts the 149-corner, 50-pillar 50 m plan, and that a share link built with createShareLink (1980 characters, limit 200000) is read back by readShareLink. Obstacles may even have up to 150 corners each (validRing), so worse plans are allowed. Typical rooms are fast: default project 11 ms, attic template 35 ms, L-shaped 12×8 m herringbone 65 ms, open plan 14×9 m with 4 pillars 130 ms. Very large plans are slow: a 30×20 m hall with 10 pillars takes 1.6 s, the 20×15 m office with 63 corners 2.2 s.",
-    "reproduced": "2 runs, geometry.edge.test.js A9: expected limit.ms < 3000, got 12384 and 14542 ms (10346 planks, 1273 surface vertices). The control passed: the plain 50×50 m rectangle with 10309 planks took 125-134 ms. My own script measured 13686 ms for the same plan.",
+    "reason": "Each plank is clipped against the whole surface (geometry.js:130, :169 via rowTiles :182-189 and herringbone :298), so the time grows with planks x surface vertices. render() runs planLayout synchronously (app.js:457 at HEAD). The test plan is valid (validRing, containsObstacle). My own check shows validateProject accepts it (149 corners <= 150, 50 obstacles <= 50, project.js:171), and a share link (1977-char hash) round-trips it through readShareLink.",
+    "reproduced": "Proof, 2 runs: expected 18495 / 22085 to be less than 3000. The plain 50x50 m rectangle takes 189 / 166 ms, the 20x15 m office 2829 / 2740 ms. Own check (artifacts/verify-V12/f56.mjs): import-limit plan 13578 ms, 10346 planks, 1273 vertices. Typical rooms are fast: the default project 12 ms, the attic template 42 ms, an L-shaped 12x8 m room with 2 pillars 33 ms (straight) and 76 ms (herringbone), an open plan of 14x9 m with 4 pillars 135 ms. The slow cases are only a 30x20 m hall with 10 pillars in herringbone (1607 ms) and the 20x15 m office with 63 corners and 20 pillars (2046 ms).",
     "severity": "ŚREDNIE",
-    "severity_reason": "This matches the scale entry 'slow work on large plans'. A file or link within the limits freezes the tab for 12-15 s on every edit, which does not happen through the normal path. Rooms of ordinary size (up to about 130 m²) stay under about 130 ms, so few real users would hit it.",
-    "root_cause_group": "per-tile clipping against the whole surface"
+    "severity_reason": "The scale puts slow work on large plans in ŚREDNIE. A plan reachable by file or link freezes the main thread for 14-22 s on every edit. Ordinary flats are unaffected (<150 ms), so this hits only very large or very jagged plans near the limits. It is not a security hole: no crash and no data loss.",
+    "root_cause_group": "per-plank clipping against the whole surface"
   },
   {
     "id": "F-13",
     "verdict": "confirmed",
-    "reason": "costs.js:5 (HEAD) uses Number.parseFloat for every non-number value, so '12abc' becomes 12, '12,50' becomes 12, '1000mm' becomes 1000, '15 m2' becomes 15 and [[12]] becomes 12. This breaks the promise in the comment above normalizeCosts (costs.js:23). The expected defaults are right: defaultCosts sets skirting.pieceLength 2400, underlay.rollArea 10 and price null. The app writes numbers only (app.js:504 optionalNumber and :522-531 readCosts), so only hand-edited or crafted files reach this code.",
-    "reproduced": "2 runs, s1-import.test.js soft failures at lines 234, 236, 237, 238 and 240: price '12abc' -> 12 (expected null), '12,50' -> 12 (null), pieceLength '1000mm' -> 1000 (2400), rollArea '15 m2' -> 15 (10), price [[12]] -> 12 (null). The positive control (numbers kept) passed.",
+    "reason": "costs.js:5 uses Number.parseFloat for any non-number, so leading digits of a string (or of an array's string form) are accepted. That contradicts the comment at costs.js:23, which says every untrusted value falls back to its default. The test calls the real normalizeCosts, and the positive control (12.5, 2000, 15 kept) passes.",
+    "reproduced": "2 runs plus an isolated run, all five expect.soft fail: price '12abc' -> 12 (expected null), '12,50' -> 12 (expected null), pieceLength '1000mm' -> 1000 (expected 2400), rollArea '15 m2' -> 15 (expected 10), price [[12]] -> 12 (expected null).",
     "severity": "SUGESTIE",
-    "severity_reason": "This is a missing defence layer. Anyone who can edit the file can set any price directly, and every accepted value stays within its range. The only user-visible effect is that a hand-typed '12,50' silently becomes 12.",
-    "root_cause_group": "costs parseFloat coercion"
+    "severity_reason": "Only a hand-edited or crafted file is affected, and such a file can set any valid number directly. Values stay range-checked. The app writes numbers only, so this is a missing defence layer. The '12,50' -> 12 case loses precision silently, but only in hand-edited files.",
+    "root_cause_group": "costs.js parseFloat coercion"
   }
 ]

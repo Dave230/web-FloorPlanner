@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="pl" data-register="instrument">
+<head>
+<title>Audyt Floor Plannera: 3 błędy krytyczne w liczeniu materiału i zapisie</title>
+<link rel="stylesheet" href="kit.css" data-ve-kit>
+<style>
+.path code{overflow-wrap:anywhere}
+.ve-table td small{display:block;color:var(--text-dim)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:var(--s-5)}
+</style>
+</head>
+<body>
+<nav class="ve-toc" aria-label="Sekcje"><div><a href="#wynik">Wynik</a><a href="#krytyczne">Krytyczne</a><a href="#przeplyw">Przepływ danych</a><a href="#bledy">Wszystkie błędy</a><a href="#testy">Testy</a><a href="#czyste">Bez zastrzeżeń</a><a href="#dalej">Dalej</a></div><span class="pos"></span></nav>
+<main>
+<header id="wynik">
+<p class="eyebrow">Audyt · web-floorplanner · commit 360519f · 22.12.2026</p>
+<h1><span class="num">3</span> błędy krytyczne: listwy, liczba paneli i zapis w dwóch kartach</h1>
+<p class="lead">Wszystkie <b>43</b> zgłoszone błędy mają test, który je pokazuje, i werdykt niezależnego weryfikatora. Po scaleniu duplikatów zostaje <b>38</b>. Nie znaleziono luk XSS ani prototype pollution.</p>
+<p class="meta">Biome · Vitest · Playwright (Edge) · procedura security-conductor (ręcznie, bez skryptów Kiro Crew)</p>
+</header>
+<div class="kpis">
+<div class="kpi"><span class="ve-label">Krytyczne</span><span class="val"><span data-count="3">3</span></span></div>
+<div class="kpi"><span class="ve-label">Wysokie</span><span class="val"><span data-count="6">6</span></span></div>
+<div class="kpi"><span class="ve-label">Średnie</span><span class="val"><span data-count="18">18</span></span></div>
+<div class="kpi"><span class="ve-label">Sugestie</span><span class="val"><span data-count="11">11</span></span></div>
+<div class="kpi"><span class="ve-label">Testy przechodzą</span><span class="val"><span data-count="340">340</span><span class="unit">z 423</span></span></div>
+</div>
+<figure>
+<ve-bars unit="" max="18" label="Liczba błędów według ważności po weryfikacji"><ve-bar value="3" hot>krytyczne</ve-bar><ve-bar value="6">wysokie</ve-bar><ve-bar value="18">średnie</ve-bar><ve-bar value="11">sugestie</ve-bar></ve-bars>
+<figcaption><span class="fig-n"></span>Większość błędów to średnie i sugestie; trzy krytyczne dotyczą liczb na liście zakupów i utraty zapisu.</figcaption>
+</figure>
+
+<section id="krytyczne">
+<div class="sec-head"><p class="ve-label caps">Krytyczne</p><h2>Dwa błędy zawyżają zakupy, jeden gubi pracę</h2></div>
+<div class="cases">
+<div class="case" data-st="risk"><span class="chip risk">F-52</span><h3>Filar przy ścianie: 16,0 mb listew zamiast 14,8</h3>
+<svg class="ve-mini" viewBox="0 0 240 128" aria-label="Pokój z filarem przy górnej ścianie; ściana filara przy murze jest liczona jako listwa">
+<rect class="ve-bnd" x="20" y="14" width="200" height="100"/>
+<g class="ve-n is-st"><rect class="sh" x="100" y="14" width="40" height="28"/></g>
+<path class="ve-e is-hot" d="M100 14 H140"/>
+<text class="ve-tag risk" x="120" y="62">ta krawędź też liczona</text>
+<text class="ve-tag" x="120" y="100">7 → 8 listew, 4 zamiast 6 narożników wewn.</text>
+</svg><p><code>src/costs.js:80–99</code> dolicza cały obwód każdej przeszkody, także przy ścianie, w części wspólnej i poza pokojem.</p></div>
+<div class="case" data-st="risk"><span class="chip risk">F-53</span><h3>Jeden panel przecięty filarem liczy się jako dwa</h3>
+<svg class="ve-mini" viewBox="0 0 240 128" aria-label="Jeden panel przecięty przez rurę daje dwa kawałki liczone jako dwa panele">
+<rect class="ve-slot is-on" x="20" y="50" width="80" height="28"/>
+<rect class="ve-slot is-on" x="120" y="50" width="100" height="28"/>
+<g class="ve-n is-st"><rect class="sh" x="100" y="40" width="20" height="48"/></g>
+<text class="ve-tag" x="120" y="28">1 deska wystarczy</text>
+<text class="ve-tag risk" x="120" y="110">aplikacja liczy 2</text>
+</svg><p><code>src/geometry.js:130, 418</code>: <code>needed = pieces.length</code>. Zawyżenie 0–2% na szablonie L z filarem, do 3,5% (15 paneli) na poddaszu.</p></div>
+<div class="case" data-st="risk"><span class="chip risk">F-75</span><h3>Dwie karty: późniejszy zapis kasuje wcześniejszy</h3>
+<svg class="ve-mini" viewBox="0 0 240 128" aria-label="Dwie karty zapisują cały projekt do tej samej pozycji w IndexedDB; ostatni zapis wygrywa">
+<path class="ve-e" d="M60 40 L110 92"/><path class="ve-e is-hot" d="M180 40 L130 92"/>
+<g class="ve-n"><rect class="sh" x="20" y="14" width="80" height="26"/><text x="60" y="31">karta 1</text></g>
+<g class="ve-n"><rect class="sh" x="140" y="14" width="80" height="26"/><text x="180" y="31">karta 2</text></g>
+<g class="ve-n is-key"><rect class="sh" x="80" y="92" width="80" height="26"/><text x="120" y="109">IndexedDB</text></g>
+<text class="ve-tag risk" x="120" y="70">wygrywa ostatni</text>
+</svg><p><code>src/app.js:75–88</code>, <code>src/library.js:82–90</code>: zapis bez porównania; obie karty pokazują „zapisano”. Audytor: WYSOKIE, weryfikator: KRYTYCZNE.</p></div>
+</div>
+</section>
+
+<section id="przeplyw">
+<div class="sec-head"><p class="ve-label caps">Architektura</p><h2>Błędy krytyczne leżą na trzech krawędziach przepływu</h2></div>
+<figure>
+<ve-flow label="Dane wchodzą przez edycję, import JSON lub link, przechodzą przez validateProject do stanu projektu, który zasila silnik układu, koszty, eksporty i bibliotekę IndexedDB.">
+<ve-node id="ui" at="1 1" sub="app.js">Edycja w UI</ve-node>
+<ve-node id="imp" at="1 2" sub="#importFile">Import JSON</ve-node>
+<ve-node id="link" at="1 3" sub="share.js">Link #p=1</ve-node>
+<ve-node id="val" at="2 2" sub="project.js">validateProject</ve-node>
+<ve-node id="proj" at="3 2" key sub="stan + historia">Projekt</ve-node>
+<ve-node id="geo" at="4 1" sub="geometry.js">planLayout</ve-node>
+<ve-node id="cost" at="4 2" sub="costs.js">Koszty, listwy</ve-node>
+<ve-node id="out" at="5 1" sub="pdf.js, exports.js">PDF CSV SVG</ve-node>
+<ve-node id="db" at="4 3" shape="db" sub="library.js">IndexedDB</ve-node>
+<ve-edge from="ui" to="proj" label="recordEdit"/>
+<ve-edge from="imp" to="val" label="parse"/>
+<ve-edge from="link" to="val" label="inflate"/>
+<ve-edge from="val" to="proj" label="kopia"/>
+<ve-edge from="proj" to="geo" label="F-53" hot/>
+<ve-edge from="proj" to="cost" label="F-52" hot/>
+<ve-edge from="proj" to="db" label="F-75" hot/>
+<ve-edge from="geo" to="out" label="F-91"/>
+</ve-flow>
+<figcaption><span class="fig-n"></span>Walidacja na wejściu działa; błędy są dalej: w liczeniu sztuk, w listwach i w zapisie bez kontroli wersji.</figcaption>
+</figure>
+<figure>
+<ve-bars unit="" max="16" label="Liczba błędów według pliku"><ve-bar value="16" hot>app</ve-bar><ve-bar value="5">geometry</ve-bar><ve-bar value="4">pdf</ve-bar><ve-bar value="3">index</ve-bar><ve-bar value="2">costs</ve-bar><ve-bar value="1">exports</ve-bar><ve-bar value="1">library</ve-bar><ve-bar value="1">planning</ve-bar></ve-bars>
+<figcaption><span class="fig-n"></span>Najwięcej błędów ma <code>app.js</code> (2015 linii, cała obsługa UI, historia i zapis w jednym pliku).</figcaption>
+</figure>
+</section>
+
+<section id="bledy">
+<div class="sec-head"><p class="ve-label caps">Lista</p><h2>38 błędów, wszystkie potwierdzone przez weryfikatora</h2></div>
+<p>Każdy wiersz ma test o nazwie zaczynającej się od numeru błędu. Test jest czerwony, dopóki błąd istnieje. Numery po „+” to scalone duplikaty. Linie według <code>git show 360519f</code>.</p>
+<h3>KRYTYCZNE</h3><div class="ve-table"><table><thead><tr><th>ID</th><th>Ważność</th><th>Błąd</th><th>Plik</th><th>Poprawka</th></tr></thead><tbody>
+<tr><td><b>F-52</b><small> + F-14</small></td><td><span class="chip risk">KRYTYCZNE</span></td><td>Listwy przypodłogowe: każda przeszkoda dolicza cały obwód i narożniki, także przy ścianie, w części wspólnej z inną przeszkodą i poza pokojem</td><td class="path"><code>src/costs.js:80, src/costs.js:83</code></td><td><small>Compute the skirting from the outline of the floor, not from the input rings: `const floor = floorGeometry(project.room, project.obstacles, 0).surface` (or `clipping.difference([room], ...obstacles.map(o =&gt; [o]))`). D…</small></td></tr>
+<tr><td><b>F-53</b></td><td><span class="chip risk">KRYTYCZNE</span></td><td>Panel przecięty przeszkodą na dwa kawałki liczy się jako dwa panele do kupienia</td><td class="path"><code>src/geometry.js:130, src/geometry.js:418</code></td><td><small>In planLayout (geometry.js:418): `const planks = new Set(pieces.map(piece =&gt; piece.tile)).size; const needed = planks - reused;`. In straightLayout, count a reuse only when the head's tile has no other piece, otherwis…</small></td></tr>
+<tr><td><b>F-75</b><small> + F-41</small></td><td><span class="chip risk">KRYTYCZNE</span><small>audytor: WYSOKIE</small></td><td>With the same project open in two tabs, an edit in one tab silently overwrites what the other tab saved</td><td class="path"><code>src/app.js:75, src/app.js:76</code></td><td><small>Make tabs aware of each other. (1) In library.js saveToLibrary, after the put, post `new BroadcastChannel('floorplanner-library').postMessage({ id: project.id, saved })`. In app.js, listen on the same channel: when a mes…</small></td></tr>
+</tbody></table></div>
+<h3>WYSOKIE</h3><div class="ve-table"><table><thead><tr><th>ID</th><th>Ważność</th><th>Błąd</th><th>Plik</th><th>Poprawka</th></tr></thead><tbody>
+<tr><td><b>F-21</b></td><td><span class="chip risk">WYSOKIE</span></td><td>Opening a preview link (&amp;view=1) saves the shared project into the recipient's library without any edit</td><td class="path"><code>src/app.js:1831, src/app.js:1832</code></td><td><small>Load the preview without saving. Give loadProject an option, e.g. `async function loadProject(next, create = false, { save = true } = {})`, set `dirty = create &amp;&amp; save`, and use `if (create &amp;&amp; save) queue…</small></td></tr>
+<tr><td><b>F-31</b></td><td><span class="chip risk">WYSOKIE</span></td><td>A project name with a control character (e.g. U+000B, U+0001) produces an SVG file that is not well-formed XML and does not open</td><td class="path"><code>src/exports.js:32, src/exports.js:53</code></td><td><small>Drop characters XML cannot hold before escaping, in src/exports.js: `const escapeXml = text =&gt; String(text).replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '').replace(/[&amp;&lt;&gt;&quot;']/g, c…</small></td></tr>
+<tr><td><b>F-44</b></td><td><span class="chip risk">WYSOKIE</span></td><td>One start with localStorage blocked marks the legacy projects as migrated without reading them, so they never reach the library</td><td class="path"><code>src/library.js:34, src/library.js:35</code></td><td><small>Store the flag only after the legacy data was actually read. In library.js: `let legacy; try { legacy = JSON.parse(localStorage.getItem(legacyKey) ?? '[]'); } catch { return; /* try again on the next start */ }` then mig…</small></td></tr>
+<tr><td><b>F-45</b></td><td><span class="chip risk">WYSOKIE</span></td><td>After a failed autosave, closing or reloading the tab loses the unsaved project without asking</td><td class="path"><code>src/app.js:75, src/app.js:84</code></td><td><small>In app.js add `addEventListener('beforeunload', event =&gt; { if (dirty &amp;&amp; !viewing) { event.preventDefault(); event.returnValue = ''; } });`. dirty is true only while a write is pending or after it failed, so no…</small></td></tr>
+<tr><td><b>F-71</b></td><td><span class="chip risk">WYSOKIE</span></td><td>Every keystroke in a settings field is its own undo step: after typing 1800 over 630, one Ctrl+Z gives 180</td><td class="path"><code>src/app.js:1158, src/app.js:1164</code></td><td><small>Group the keystrokes of one field into one history entry and close the group when the field commits. In the settingsInputs loop: `const group = 'field:' + input.dataset.key;` then in 'input': `activeSettings()[key] = val…</small></td></tr>
+<tr><td><b>F-72</b></td><td><span class="chip risk">WYSOKIE</span></td><td>Typing a project name of about 60 letters pushes an earlier plan change out of the 60-entry undo history</td><td class="path"><code>src/app.js:64, src/app.js:1275</code></td><td><small>Same change as F-71: `nameInput.addEventListener('input', () =&gt; { fitName(); project.name = nameInput.value.trim(); recordEdit('field:name'); queueSave(); });` and `nameInput.addEventListener('change', () =&gt; { if (…</small></td></tr>
+</tbody></table></div>
+<h3>ŚREDNIE</h3><div class="ve-table"><table><thead><tr><th>ID</th><th>Ważność</th><th>Błąd</th><th>Plik</th><th>Poprawka</th></tr></thead><tbody>
+<tr><td><b>F-12</b><small> + F-57</small></td><td><span class="chip warn">ŚREDNIE</span><small>audytor: WYSOKIE</small></td><td>A saved panel variant with `grout` in the file is laid out with grout, so 'Warianty układu' shows a wrong panel count (193 instead of 283 pieces)</td><td class="path"><code>src/planning.js:53, src/planning.js:56</code></td><td><small>Apply the panel rule in one place: in variantLayout use `const settings = { ...variant.settings, grout: variant.material === 'tiles' ? variant.settings.grout : 0 };` and pass `settings` to planLayout (planning.js:94-96).…</small></td></tr>
+<tr><td><b>F-15</b><small> + F-42</small></td><td><span class="chip warn">ŚREDNIE</span></td><td>A backup import that fails in browser storage is reported as a wrong file ('Wybierz JSON wyeksportowany z Planera podłogi')</td><td class="path"><code>src/app.js:1951, src/app.js:1959</code></td><td><small>Split the errors. In library.js importLibrary, keep the validation as it is and wrap the storage part: `try { const db = await open(); ...; await finished; } catch (cause) { throw Object.assign(new Error('Nie udało się z…</small></td></tr>
+<tr><td><b>F-16</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>A file over 20 MB gets the generic 'wrong file' message: the handler's own 'Plik projektu jest za duży.' is thrown away</td><td class="path"><code>src/app.js:1948, src/app.js:1959</code></td><td><small>Keep the specific message. For example: `const tooLarge = 'Plik jest za duży (limit 20 MB). Podziel kopię biblioteki na mniejsze pliki.'; ... if (file.size &gt; 20 * 1024 * 1024) throw Object.assign(new Error(tooLarge), …</small></td></tr>
+<tr><td><b>F-22</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>After only looking at a preview, the next normal visit opens the sender's project instead of the recipient's own</td><td class="path"><code>src/app.js:1860, src/library.js:88</code></td><td><small>Fixed by the F-21 change: a preview that is not saved never calls saveToLibrary, so the 'active' key keeps the recipient's own project. If a save on preview is kept on purpose, it must not update 'active'. In that case s…</small></td></tr>
+<tr><td><b>F-25</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>A share link opened in a tab where the app already runs is silently ignored</td><td class="path"><code>src/app.js:1824, src/app.js:1825</code></td><td><small>Add `window.addEventListener('hashchange', () =&gt; { if (hasShareLink(location.hash)) openSharedLink(); });` after the startup call. openSharedLink already clears the fragment. loadProject already waits for saveQueue an…</small></td></tr>
+<tr><td><b>F-32</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>Emoji and CJK characters in the project name disappear from the installation PDF (Roboto has no glyphs for them)</td><td class="path"><code>src/pdf.js:6, src/pdf.js:73</code></td><td><small>In buildInstructionPdf, find the characters the font cannot draw and tell the user instead of printing blanks: `const charset = new Set(regular.getCharacterSet()); const printable = text =&gt; [...text].filter(ch =&gt; c…</small></td></tr>
+<tr><td><b>F-43</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>When localStorage is readable but full, the closed guide opens again on every start</td><td class="path"><code>src/app.js:1992, src/app.js:1993</code></td><td><small>Keep a second copy of the flag in IndexedDB. Export `setSetting(key, value)` / `getSetting(key)` from library.js (a readwrite put into the existing 'settings' store), call `setSetting('guide-seen', true).catch(() =&gt; {…</small></td></tr>
+<tr><td><b>F-54</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>Optymalizator przy jodełce 90° z odbiciem (domyślny projekt) przeszukuje złą siatkę przesunięć i pomija lepsze układy</td><td class="path"><code>src/optimizer.js:77, src/optimizer.js:80</code></td><td><small>In optimizer.js candidate(): `const flip = settings.pattern === 'herringbone' &amp;&amp; settings.mirror ? -1 : 1;` and `sample(center.offsetX + flip * (x * Math.cos(angle) - y * Math.sin(angle)), center.offsetY + x * Ma…</small></td></tr>
+<tr><td><b>F-56</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>Układ dla dużego rzutu w granicach importu liczy się kilkanaście sekund na wątku głównym</td><td class="path"><code>src/geometry.js:130, src/geometry.js:169</code></td><td><small>Clip the surface once per row or band and intersect the planks with that strip. In rowTiles: `const strip = clipping.intersection(surface, [rectangle(box.left, y, box.right - box.left, width)]); if (!strip.length) return…</small></td></tr>
+<tr><td><b>F-73</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>Ctrl+Z with the caret in a number field undoes an earlier, unrelated plan change (here: removes an obstacle)</td><td class="path"><code>src/app.js:147, src/app.js:148</code></td><td><small>In the handler at app.js:147, leave the shortcut to editable fields: `if (event.target instanceof Element &amp;&amp; event.target.closest('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select,…</small></td></tr>
+<tr><td><b>F-74</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>On a 1366x768 laptop, 'Dopasuj widok' puts the bottom-right corner of a long room under the zoom buttons</td><td class="path"><code>src/view.js:158, src/view.js:159</code></td><td><small>Reserve room for the floating controls in the fit. In view.js updateView: `const controls = svg.parentElement.querySelector('#zoomTools'); const reserveY = Math.max(Math.min(120, svg.clientHeight * 0.25), controls ? 2 * …</small></td></tr>
+<tr><td><b>F-91</b></td><td><span class="chip warn">ŚREDNIE</span><small>audytor: WYSOKIE</small></td><td>Whole planks that cross a detail-page boundary get no number on any page of the installation PDF</td><td class="path"><code>src/pdf.js:103, src/pdf.js:106</code></td><td><small>In drawNumber, size the label from the unclipped piece box (the values before lines 104-105) and give every piece one home fragment, the one that contains its box centre. On the home fragment always draw the label, with …</small></td></tr>
+<tr><td><b>F-92</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>Narrow cut strips have a cut card in the PDF but no number on any plan page</td><td class="path"><code>src/pdf.js:109, src/pdf.js:110</code></td><td><small>When a piece's box cannot hold a 3.2 pt label (line 110), draw its number anyway at a fixed readable size (for example 5 pt), placed inward from the piece, with a 0.3 pt leader line to the piece centre. Alternatively, pr…</small></td></tr>
+<tr><td><b>F-101</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>Large plan (150 corners, 40 pillars): every offset change blocks the page for about 2 s</td><td class="path"><code>src/geometry.js:381, src/app.js:438</code></td><td><small>Make planLayout cheaper and keep it off the input path: (1) in planLayout, test each candidate piece against the bounding boxes of the room and obstacles and skip polygon clipping for pieces that lie fully inside the roo…</small></td></tr>
+<tr><td><b>F-103</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>Large plan: dragging the layout with the move tool recomputes the whole layout on every pointer move, about 1.9 s per move</td><td class="path"><code>src/app.js:1492, src/app.js:1500</code></td><td><small>During a layout drag do not call planLayout: translate the already drawn #panelLayer with a transform (offset delta) on pointermove and compute the real layout once on pointerup (or in a worker, newest result only, as in…</small></td></tr>
+<tr><td><b>F-104</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>Large plan: typing a board length renders every intermediate value; the 180 mm step freezes the page for about 6 s</td><td class="path"><code>src/app.js:1159, src/app.js:1165</code></td><td><small>For the size fields (length, width, gap) render on 'change' or after a short pause in typing (debounce about 300 ms) instead of on every 'input'; keep immediate rendering for the stepper/arrow keys only if the layout is …</small></td></tr>
+<tr><td><b>F-105</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>Dark theme: white text on the primary buttons (#3b82f6) has a contrast of 3.67:1, below WCAG AA 4.5:1</td><td class="path"><code>src/style.css:59, src/style.css:115</code></td><td><small>In :root[data-theme=&quot;dark&quot;] give the primary buttons a darker fill: set --blue to #2563eb (white on #2563eb is 5.17:1) and --blue-hover to #1d4ed8, or add `:root[data-theme=&quot;dark&quot;] button.primary { ba…</small></td></tr>
+<tr><td><b>F-106</b></td><td><span class="chip warn">ŚREDNIE</span></td><td>Plan tool buttons 'Wybierz' and 'Edytuj obrys' have an accessible name that does not contain their visible label</td><td class="path"><code>index.html:56, index.html:60</code></td><td><small>Make the aria-label start with the visible text, e.g. data-mode=inspect aria-label=&quot;Wybierz&quot; (the tooltip already describes it through aria-describedby) and data-mode=edit aria-label=&quot;Edytuj obrys&quot;, o…</small></td></tr>
+</tbody></table></div>
+<h3>SUGESTIE</h3><div class="ve-table"><table><thead><tr><th>ID</th><th>Ważność</th><th>Błąd</th><th>Plik</th><th>Poprawka</th></tr></thead><tbody>
+<tr><td><b>F-11</b></td><td><span class="chip ">SUGESTIE</span></td><td>validateProject copies settings, tileSettings and variant settings with object spread, so any extra key from the file (any type, any size) is kept and stored</td><td class="path"><code>src/project.js:192, src/project.js:193</code></td><td><small>Rebuild settings from a whitelist instead of spreading. In project.js add and export `function cleanSettings(s, tiles) { return { ...Object.fromEntries(Object.keys(limits).map(key =&gt; [key, s[key]])), pattern: s.patter…</small></td></tr>
+<tr><td><b>F-13</b></td><td><span class="chip ">SUGESTIE</span></td><td>normalizeCosts reads cost values with parseFloat, so text such as &quot;12abc&quot;, &quot;12,50&quot;, &quot;1000mm&quot; or [[12]] is accepted as a number</td><td class="path"><code>src/costs.js:5, src/costs.js:24</code></td><td><small>Accept only real numbers in costs.js:5: `const n = typeof value === 'number' ? value : Number.NaN;`. The UI already passes numbers (optionalNumber returns Number(...) or null), so it is not affected. If strings must stay…</small></td></tr>
+<tr><td><b>F-23</b></td><td><span class="chip ">SUGESTIE</span><small>audytor: ŚREDNIE</small></td><td>The creator makes, and reports as copied, a link for a valid project that the app's own reader refuses as too long</td><td class="path"><code>src/share.js:41, src/share.js:46</code></td><td><small>Make the creator use the reader's limits. In createShareLink: `const encoded = toBase64Url(packed); if (json.length &gt; maxJson || encoded.length &gt; maxEncoded) throw new Error('Projekt jest zbyt duży na link.'); retu…</small></td></tr>
+<tr><td><b>F-33</b></td><td><span class="chip ">SUGESTIE</span><small>audytor: ŚREDNIE</small></td><td>An 80-character project name overlaps the page number in the PDF footer, and a name of wide letters runs off the page</td><td class="path"><code>src/pdf.js:133, src/pdf.js:268</code></td><td><small>Add a fitting helper in pdf.js: `const fit = (font, value, size, maxWidth) =&gt; { if (font.widthOfTextAtSize(value, size) &lt;= maxWidth) return value; let chars = [...value]; while (chars.length &amp;&amp; font.widthOf…</small></td></tr>
+<tr><td><b>F-34</b><small> + F-24</small></td><td><span class="chip ">SUGESTIE</span></td><td>Line breaks and bidi controls in a shared project's name let the link author rewrite the app's 'load this link?' question</td><td class="path"><code>src/app.js:1836, src/app.js:1895</code></td><td><small>Quote names through one helper before they go into confirm(): `const quoted = name =&gt; name.replace(/[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim();` and use `quoted(shared.na…</small></td></tr>
+<tr><td><b>F-51</b></td><td><span class="chip ">SUGESTIE</span></td><td>planLayout zwraca needed 0 bez komunikatu dla zerowego lub ujemnego rozmiaru elementu</td><td class="path"><code>src/geometry.js:381, src/geometry.js:384</code></td><td><small>In planLayout, right after `const empty = …` (geometry.js:384): `if (!(length &gt; 0 &amp;&amp; width &gt; 0)) return { ...empty, message: 'Długość i szerokość muszą być większe od zera.' };` (this also catches NaN).</small></td></tr>
+<tr><td><b>F-55</b></td><td><span class="chip ">SUGESTIE</span></td><td>Ostrzeżenie „za mała mijanka spoin” powtarza się dwa razy na jednym elemencie</td><td class="path"><code>src/geometry.js:271, src/app.js:347</code></td><td><small>geometry.js:271: `for (const piece of seam.pieces) if (!piece.reasons.includes('za mała mijanka spoin')) piece.reasons.push('za mała mijanka spoin');`.</small></td></tr>
+<tr><td><b>F-102</b></td><td><span class="chip ">SUGESTIE</span></td><td>Autosave writes the whole project to IndexedDB on every input event, 20 writes for one settled offset</td><td class="path"><code>src/app.js:72, src/app.js:75</code></td><td><small>Debounce queueSave: in recordEdit replace `if (!group) queueSave();` with a trailing timer (for example 400 ms, restarted on every edit) and flush it on 'pagehide'/'visibilitychange' (hidden) and before export, share and…</small></td></tr>
+<tr><td><b>F-107</b></td><td><span class="chip ">SUGESTIE</span></td><td>The scrolling guide text (#guideStage) is not focusable by markup; axe reports scrollable-region-focusable</td><td class="path"><code>index.html:293</code></td><td><small>Add tabindex=&quot;0&quot; (and role=&quot;region&quot; with aria-label=&quot;Treść kroku&quot;) to &lt;div id=&quot;guideStage&quot;&gt;, with the existing :focus-visible ring.</small></td></tr>
+<tr><td><b>F-108</b></td><td><span class="chip ">SUGESTIE</span><small>audytor: ŚREDNIE</small></td><td>Escape on a share menu item hides the menu and drops keyboard focus to &lt;body&gt; instead of returning it to 'Udostępnij'</td><td class="path"><code>src/app.js:1344, src/app.js:1345</code></td><td><small>In the Escape branch: `const inside = shareMenu.contains(document.activeElement); closeShareMenu(); if (inside) $('#share').focus();` (same for planMenu), or let closeShareMenu({ restoreFocus: true }) move focus to #shar…</small></td></tr>
+<tr><td><b>F-109</b></td><td><span class="chip ">SUGESTIE</span></td><td>The move tool can be chosen with the keyboard but then cannot be used: svg#plan is not a Tab stop and has no arrow-key handling</td><td class="path"><code>index.html:85, src/app.js:1492</code></td><td><small>Give svg#plan tabindex=&quot;0&quot; while a move/measure/edit tool is active and handle ArrowLeft/Right/Up/Down (Shift for 100 mm) by calling updateOffset(settings.offsetX ± step, ...) with one recordEdit group per key …</small></td></tr>
+</tbody></table></div>
+</section>
+
+<section id="testy">
+<div class="sec-head"><p class="ve-label caps">Testy</p><h2>81 czerwonych testów, każdy to dowód błędu</h2></div>
+<div class="ve-table"><table><thead><tr><th>Zestaw</th><th class="num">Testy</th><th class="num">PASS</th><th class="num">FAIL</th><th class="num">Pominięte</th></tr></thead><tbody>
+<tr><td>node:test (istniejące)</td><td class="num">80</td><td class="num">80</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td>Vitest</td><td class="num">131</td><td class="num">114</td><td class="num">17</td><td class="num">0</td></tr>
+<tr><td>Playwright 1440×900</td><td class="num">124</td><td class="num">82</td><td class="num">41</td><td class="num">1</td></tr>
+<tr><td>Playwright 1366×768 i 768×1024</td><td class="num">88</td><td class="num">64</td><td class="num">23</td><td class="num">1</td></tr>
+<tr><td><b>Razem</b></td><td class="num"><b>423</b></td><td class="num"><b>340</b></td><td class="num"><b>81</b></td><td class="num"><b>2</b></td></tr>
+</tbody></table></div>
+<p><span class="chip ok">ok</span> Każdy czerwony test ma w nazwie numer błędu. Nie ma nieoczekiwanych regresji.</p>
+<p><span class="chip">info</span> Dowody zależne od rozmiaru ekranu, które tu przechodzą (zgodnie z rekordem błąd występuje tylko na innym ekranie):</p><ul><li>Playwright 1440×900: [desktop-1440x900] [F-74] a long room (8000 × 2600 mm) after &quot;Dopasuj widok&quot; is not covered by the zoom buttons or the scale bar</li><li>Playwright 1366×768 i 768×1024: [tablet-768x1024] [F-105] axe: the variants dialog in the dark theme has no serious or critical WCAG A/AA violations</li><li>Playwright 1366×768 i 768×1024: [laptop-1366x768] [F-105] axe: the geometry dialog in the dark theme has no serious or critical WCAG A/AA violations</li><li>Playwright 1366×768 i 768×1024: [tablet-768x1024] [F-74] a long room (8000 × 2600 mm) after &quot;Dopasuj widok&quot; is not covered by the zoom buttons or the scale bar</li></ul>
+<p>Biome: 0 błędów lint. Złożoność ponad 25: <code>buildInstructionPdf</code> 72, <code>straightLayout</code> 66, obsługa kliknięcia rzutu 47, <code>panelInfo</code> 40, <code>drawPlanning</code> 40.</p>
+</section>
+
+<section id="czyste">
+<div class="sec-head"><p class="ve-label caps">Bez zastrzeżeń</p><h2>Wejście danych jest szczelne</h2></div>
+<div class="cols">
+<ul><li>XSS: dane użytkownika trafiają do strony tylko przez <code>textContent</code>; dwa <code>innerHTML</code> mają stałą treść.</li><li>Prototype pollution: brak, sprawdzone na każdym poziomie projektu.</li><li>Link: limity 200 000 znaków i 1 MB JSON działają co do bajtu; uszkodzone linki kończą się komunikatem.</li><li><code>npm audit</code>: 0 podatności w 147 zależnościach.</li></ul>
+<ul><li>Geometria: 4 wzory pokrywają ≥ 99,9% podłogi na obrysach L, U i ze skosami 45° i 30°.</li><li>Progi ostrzeżeń (min. docinka, szerokość, mijanka) działają dokładnie na granicy.</li><li>CSV: BOM, średnik, CRLF i przecinek dziesiętny; SVG: poprawny <code>viewBox</code> w mm.</li><li>Ścieżka użytkownika, zapis po przeładowaniu, eksport i import JSON, układ na 3 rozmiarach ekranu.</li></ul>
+</div>
+</section>
+
+<section id="dalej">
+<div class="sec-head"><p class="ve-label caps">Dalej</p><h2>Najpierw trzy krytyczne, potem historia zmian</h2></div>
+<ol><li>F-52: listwy liczone na obrysie podłogi (pokój minus suma przeszkód).</li><li>F-53: liczyć kafle, a nie kawałki.</li><li>F-75: wykrywanie zapisu z innej karty.</li><li>F-71 i F-72: jeden krok Cofnij na jedną edycję pola.</li><li>F-21: link do podglądu bez zapisu do biblioteki.</li></ol>
+</section>
+
+<section class="sources" aria-label="Źródła"><p class="ve-label caps">Źródła</p>
+<p><code>floorplanner-audit/ledger.json</code> · <code>findings/*.json</code> · <code>verdicts/*.json</code> · <code>rules-of-engagement.json</code> · <code>artifacts/final/</code> · testy w <code>tests/unit/**/*.test.js</code> i <code>tests/e2e-pw/*.spec.js</code></p></section>
+</main>
+</body>
+</html>

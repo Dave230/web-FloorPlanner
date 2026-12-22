@@ -1,0 +1,29 @@
+[
+  {
+    "id": "F-43",
+    "verdict": "confirmed",
+    "reason": "At HEAD, guideSeen() (src/app.js:1993) returns true only when getItem throws, while the close handler swallows a failing setItem (app.js:1996). So with readable but unwritable localStorage the flag is never stored and app.js:2006 opens the modal guide again on every start. The proof fails on the reopen assertion itself, and the control with working storage passes.",
+    "reproduced": "2 runs: tests/e2e-pw/security-s4.spec.js:354 expect(dialog.open).toBe(false), received true. Control 'a closed guide stays closed after a reload' passed both runs. Own check (artifacts/verify-V13/verify-V13.rerun.spec.js, 2 runs): guide open on 4 consecutive starts [true,true,true,true], flag null.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "A modal that reopens on every start is a recurring nuisance. It closes with one click, and no data or calculation is affected. The trigger (a full localStorage quota, or browsers where setItem throws but getItem works) is uncommon. The same read/write pattern exists for the welcome hint (app.js:629/636), which the proof does not cover.",
+    "root_cause_group": "localStorage failure modes handled asymmetrically (read vs write)"
+  },
+  {
+    "id": "F-44",
+    "verdict": "confirmed",
+    "reason": "In library.js open() at HEAD, the localStorage.getItem at line 37 throws when localStorage is blocked. The catch at line 48 swallows the error, and line 49 still stores migrated=true, so line 35 skips the migration on every later start. Nothing in src/ deletes or overwrites 'planer-paneli:projects:v1', so the legacy projects stay intact in localStorage. They cannot be reached from the app, but a code fix can recover them, so this is not data loss.",
+    "reproduced": "2 runs: tests/e2e-pw/security-s4.spec.js:400 savedProjects names expected ['Projekt z dawnej wersji'], received []. The precondition at :397 (the legacy key still holds 1 project) passed, and the control migration test passed. Own check, 2 runs: after the blocked start the legacy key still held ['Stary V13'], the library was [], and the projects dialog said 'Nie ma jeszcze zapisanych projektów.' After deleting the 'migrated' setting, the next start migrated 'Stary V13' into the library, which shows the data is recoverable.",
+    "severity": "WYSOKIE",
+    "severity_reason": "This is not KRYTYCZNE because no data is deleted: the legacy records remain in localStorage and migrate once the flag is cleared, as verified. It ranks above ŚREDNIE because an affected long-time user loses access to all old projects in the app, with no message and no in-app recovery path. The trigger is rare: a legacy user plus one start with only localStorage blocked while IndexedDB works.",
+    "root_cause_group": "localStorage failure modes handled asymmetrically (read vs write)"
+  },
+  {
+    "id": "F-45",
+    "verdict": "confirmed",
+    "reason": "git grep at HEAD finds no beforeunload, pagehide or visibilitychange handler in src/ or index.html. queueSave's catch (app.js:84-85) only shows a toast and leaves dirty=true ('niezapisano', app.js:92-95). The proof's harness control shows the close does surface a beforeunload dialog when a handler exists. My own control on the app page itself, with a handler injected, also produced the dialog, so the missing dialog comes from the app.",
+    "reproduced": "2 runs: tests/e2e-pw/security-s4.spec.js:452 expected dialog type 'beforeunload', received undefined. Preconditions passed: 'niezapisano' shown, and the library still held only 'Bazowy'. Own positive control on the app page with an injected handler: a 'beforeunload' dialog appeared, passing 2 of 2 runs.",
+    "severity": "WYSOKIE",
+    "severity_reason": "Closing or reloading the tab silently discards edits that exist in no storage. The loss needs an earlier storage failure, and the app has already warned with a transient toast and a persistent 'niezapisano' label, so the guard is a missing safety net rather than the primary cause. That keeps it below KRYTYCZNE.",
+    "root_cause_group": "no unload guard for unsaved state"
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "F-101",
+    "verdict": "confirmed",
+    "reason": "Each settings 'input' (src/app.js:1159-1165) schedules render(), which calls planLayout synchronously (src/app.js:457, src/geometry.js:381); on the 150-corner/40-pillar herringbone plan one call costs ~1.8-2.9 s. An uninstrumented check (no init script, no trace, performance.now() before dispatch to the next rAF) gives the same 1.7-1.9 s, so the harness is not the cause. A realistic 12 x 12 m room with 10 pillars (herringbone 630 x 126, ~1930 pieces) takes 0.40-0.57 s to the frame and 0.82-1.0 s to paint per change, while the attic template stays at 53-78 ms.",
+    "reproduced": "Run 1: 'median ms from an offset change to its rendered frame' expected <= 100, received 2008 (max 2575.6, 24 long tasks, 49766 ms total). Run 2: received 1793.6 (max 1923.5, 43441 ms of long tasks). Positive controls passed both times (20 events, final offset 200, >1000 pieces); the default-project control passed (median 27.9 ms, max 79.4 ms). Node, src/geometry.js only: planLayout 2815/2891 ms for 1475 pieces; 12x12 m/10 pillars 583/582 ms; attic 46/38 ms.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "Slow work on large plans, as the scale defines it. Results are correct, no data is lost, and README 'Ograniczenia' does not document a size limit. A plausible 12 x 12 m room with pillars is already ~0.5-1 s per change, so this is not limited to the synthetic stress plan.",
+    "root_cause_group": "sync planLayout per input"
+  },
+  {
+    "id": "F-102",
+    "verdict": "confirmed",
+    "reason": "recordEdit() without a group calls queueSave() (src/app.js:72), and queueSave does structuredClone plus saveToLibrary for every call (src/app.js:75-78). The settings input handler calls recordEdit() ungrouped (src/app.js:1164), so every intermediate value is written. The move-tool drag, by contrast, uses a group and writes once.",
+    "reproduced": "Run 1 and run 2: 'project writes for one settled offset' expected <= 1, received 20 (offsets 10..200, plus 20 'settings' puts). Positive control passed: the last put had offsetX 200. Synchronous put cost 1.5-1.9 ms in total on the default project and 5-6 ms on the large plan. F-104 runs show 4 puts for the 4 keystrokes.",
+    "severity": "SUGESTIE",
+    "severity_reason": "The extra writes are real but cheap and harmless for the user: the stored result is correct, and no measurable latency or data risk was shown. It is a missing debounce, not a defect the user notices. The '<= 1 write' expectation is a design preference, which is acceptable for a SUGESTIE.",
+    "root_cause_group": "autosave per ungrouped edit"
+  },
+  {
+    "id": "F-103",
+    "verdict": "confirmed",
+    "reason": "A layout drag calls updateOffset on every pointermove (src/app.js:1498-1500, 759-766), which schedules the full render with planLayout (src/app.js:457). drawPanels { flat: true } (src/view.js:289, src/app.js:467) simplifies only the SVG drawing. Run 1 painted only ~12 ms after its frame (paintedMedian 1893 vs median 1882), so the time is JS, which agrees with the Node planLayout timing.",
+    "reproduced": "Run 1: 'median ms from a pointer move to its rendered frame' expected <= 100, received 1881.6 (max 2205.2, 22 long tasks, 40660 ms). Run 2: received 2114.6 (max 2872.3, 45448 ms). Positive controls passed both times: offsetX 5980, exactly 1 project put after mouse up. The default-project drag control passed (median 23.8 ms, max 37.8 ms).",
+    "severity": "ŚREDNIE",
+    "severity_reason": "Slow work on large plans. The drag ends with the right offset, but direct manipulation becomes unusable: about 2 s per step on the stress plan, and from the F-101 numbers about 0.5 s per step on a 12 x 12 m room with 10 pillars.",
+    "root_cause_group": "sync planLayout per input"
+  },
+  {
+    "id": "F-104",
+    "verdict": "confirmed",
+    "reason": "The length field renders on every 'input' (src/app.js:1159-1165). Typing 1800 renders 1 and 18 (stopped by the herringbone guard at src/geometry.js:386), then 180, which is a valid board and is laid out with 4817 pieces before the last key. Independent Node timing: length 180 on the stress plan takes 9663-9781 ms (4823 pieces), on the 12 x 12 m/10-pillar room 1.9 s (6464 pieces), and on the attic template 267 ms (2198 pieces).",
+    "reproduced": "Run 1: 'max ms from a keystroke to its rendered frame' expected <= 500, received 6461.6 (steps [123.7, 6.6, 6461.6, 1060.2] ms; 180 painted after 9538 ms; longest long task 7913 ms). Run 2: received 7487 (steps [134, 5.8, 7487, 1491.7]; painted 11348 ms; longest task 9327 ms). Positive controls passed both times (values 1/18/180/1800, herringbone message for 1 and 18, 626 pieces for 1800). The related width test passed.",
+    "severity": "ŚREDNIE",
+    "severity_reason": "Slow work on large plans, made worse by rendering intermediate values. The final result is correct. Playwright waits for each key to be handled, so it sent the next key only after the freeze, and the measured latency excludes queueing. The real stall is therefore at least as long as measured.",
+    "root_cause_group": "sync planLayout per input (plus no debounce of size fields)"
+  }
+]
