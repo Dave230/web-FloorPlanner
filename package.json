@@ -10,7 +10,7 @@
     "guide:videos": "node scripts/make-guide-videos.mjs",
     "icons": "node scripts/make-icons.mjs",
     "pretest": "vite build",
-    "test": "node --test --test-concurrency=1 --test-timeout=90000 \"tests/**/*.test.mjs\"",
+    "test": "node --test --test-concurrency=1 --test-timeout=90000 --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=timings/node-test.xml \"tests/**/*.test.mjs\"",
     "test:unit": "node --test \"tests/unit/*.test.mjs\"",
     "test:vitest": "vitest run",
     "test:e2e": "playwright test",
