@@ -318,7 +318,7 @@ select, .unit input, dialog input { font-size: .9375rem; font-weight: 400; }
 .shape-info { display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: .875rem; color: var(--muted); }
 .shape-info .link { min-height: 28px; font-size: .875rem; }
 .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; background: var(--seg-bg); border-radius: 9px; }
-.segmented button { background: transparent; border-color: transparent; min-height: 40px; border-radius: 6px; padding: 4px; font-size: .9375rem; }
+.segmented button { background: var(--card); border-color: var(--line); min-height: 40px; border-radius: 6px; padding: 4px; font-size: .9375rem; }
 .segmented button[aria-pressed="true"] { background: var(--seg-on); border-color: var(--seg-on-line); color: var(--link); }
 details { border-top: 1px solid var(--line); padding-top: 8px; }
 summary { color: var(--link); font-size: .9375rem; font-weight: 600; padding-block: 4px; }
@@ -427,6 +427,7 @@ dialog p { color: var(--muted); font-size: .875rem; margin-block: 10px; }
   .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .actions button { justify-content: center; padding-inline: 10px; }
   .actions button:not(.primary) { border-color: var(--line); background: var(--card); }
+  .actions .share-wrap, .actions #share { width: 100%; }
   .actions .top-tools { position: absolute; top: 12px; right: clamp(16px, 3.2vw, 48px); display: flex; gap: 6px; margin: 0; padding: 0; border: 0; }
   .actions .top-tools button { width: auto; min-height: 42px; border-color: var(--line); background: var(--card); }
   .project-name { max-width: min(34vw, 140px); }
